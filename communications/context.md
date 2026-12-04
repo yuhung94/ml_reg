@@ -12,5 +12,6 @@
 | 2026-12-04 | 中位數與 LightGBM 時間切分基線 | 部分完成 | 9 月加權 MAE 分別為 3.6716 與 1.9949；使用者回報 leaderboard 2.15367；後續方法比較待執行 | [實驗紀錄](experiments/2026-12-04-lightgbm-baseline.md) |
 | 2026-12-04 | HVAC 開關狀態、Deadband 與溫差動態分析 | 完成 | 推翻 `both_on` 來自死區交叉直覺（99.1% 在 `deadband>0`、95.3% 為 Setpoint 切換瞬間）；驗證溫差+4h滑動平均與 Setpoint 階躍強烈驅動開關與耗能 | [2026-12-04-hvac-regime-and-temp-gap.md](eda/2026-12-04-hvac-regime-and-temp-gap.md) |
 | 2026-12-04 | 多視角 CV 框架建置與基準／`dayofyear`／Early Stopping 評測 | 完成 | `hvac_all` View A/B/C 皆勝過基線；實測 LB 穩定下降：`baseline` `2.15367` → `hvac_all` `2.11229` → `viewA_5fold` `2.10638` → `viewA_5fold_es` `2.10320` | [2026-12-04-multiview-cv-benchmark.md](experiments/2026-12-04-multiview-cv-benchmark.md) |
+| 2026-12-04 | 住戶室外氣象關聯性、氣候分群與補空缺驗證 | 完成 | 53% 住戶有 `corr>=0.995` 近鄰、99.3% 缺 Q1 戶在 `corr>=0.90` 內找得到有 Q1 鄰居；分成 8 個氣候區且各區皆含 Q1 戶；實測鄰居溫度重建 9 月 MAE `1.175°F` | [2026-12-04-household-regions-and-imputation.md](eda/2026-12-04-household-regions-and-imputation.md) |
 | 2026-12-04 | LightGBM HVAC 特徵消融 | 完成 | deadband、設定值變化與滾動溫差全部加入時，9 月加權 MAE 由 1.99492 降至 1.93219 | [實驗紀錄](experiments/2026-12-04-hvac-feature-ablation.md) |
 | 2026-12-04 | HVAC 分箱規則與室溫差分 | 完成初步比較 | 規則歸零及兩種室溫差分在 9 月均未優於直接模型；耗能差分未測 | [實驗紀錄](experiments/2026-12-04-regime-difference.md) |
