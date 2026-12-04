@@ -1,0 +1,14 @@
+# Competition data and generated submissions
+data/raw/*
+!data/raw/.gitkeep
+submissions/*
+!submissions/.gitkeep
+*.zip
+
+# Python and notebooks
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+.env
+.DS_Store
