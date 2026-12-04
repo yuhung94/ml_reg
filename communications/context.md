@@ -7,3 +7,4 @@
 | 2026-12-04 | 初始資料探索分析（EDA）與指標對齊 | 完成 | train 為階梯式加入（67% 住戶缺 Q1 冬季、24.3% test 低於單戶訓練最低溫）、1,936 筆目標缺失、耗能高度零膨脹；對齊 Weighted MAE 確認 L1 建模與 CV 方向 | [2026-12-04-initial-eda.md](eda/2026-12-04-initial-eda.md) |
 | 2026-12-04 | 完整 EDA 報告撰寫 | 完成 | 彙整六大面向完整統計表、跨季 OOD 分析與 Weighted MAE 建模路線圖 | [eda_report.md](eda/eda_report.md) |
 | 2026-12-04 | 補充 EDA 視覺化圖表（繁體中文） | 完成 | 以 `src/eda_plots.py` 產出 9 張高解析度 PNG 圖表（含 3 戶代表性 7 日時序曲線）並嵌入報告 | [eda_report.md](eda/eda_report.md) |
+| 2026-12-04 | 室內溫度與 HVAC 耗能預測方法文獻調查 | 完成 | GBDT 是值得優先驗證的基線；文獻任務與本競賽的測試期資訊不同，無法直接判定 SOTA | [文獻調查](research/2026-12-04-hvac-methods.md) |
