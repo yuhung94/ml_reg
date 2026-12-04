@@ -136,7 +136,18 @@ View A Early Stopping 各折詳細 `best_iteration_` 與加權 MAE：
 - `viewA_5fold_es` vs `hvac_all`（全量）：`indoor=0.42407`, `cool=0.43473`, `heat=0.32758`, `fan=0.34107`
 - `viewA_5fold_es` vs `viewA_5fold`：`indoor=0.41153`, `cool=0.41668`, `heat=0.02301`, `fan=0.10660`
 
-### 6.3 關鍵洞察：為什麼 Early Stopping 在此資料集出現兩極行為？
+### 6.3 實測 Kaggle Leaderboard 對照（使用者回報）
+
+| 提交檔 | 本地 View A OOF | 本地 View C (9 月) | **Kaggle LB** | 備註 |
+| --- | ---: | ---: | ---: | --- |
+| `submissions/lightgbm_baseline.csv` | 1.71821 | 1.99492 | **2.15367** | 11 特徵、全量固定 300 樹 |
+| `submissions/lightgbm_hvac_all.csv` | 1.66290 | 1.93219 | **2.11229** | 18 特徵、全量固定 300 樹（`-0.04138`） |
+| `submissions/lightgbm_hvac_all_viewA_5fold.csv` | 1.66290 | — | **2.10638** | View A 5-Fold 固定 300 樹平均（再降 `-0.00591`） |
+| `submissions/lightgbm_hvac_all_viewA_5fold_es.csv` | 1.62311 | — | **2.10320** | View A 5-Fold ES 平均（再降 `-0.00318`；`cooling` 停在 25.2 樹） |
+
+本地 View A 排序（`baseline 1.71821 > hvac_all 1.66290 > hvac_all_es 1.62311`）與 Kaggle LB 改善方向完全一致，且 5-Fold 平均較全量單模型額外帶來 `-0.00591` 的穩定增益。
+
+### 6.4 關鍵洞察：為什麼 Early Stopping 在此資料集出現兩極行為？
 
 1. **`indoor_temperature`（佔 40% 權重）明顯在 300 棵樹欠擬合**：三個視角分別收斂在平均 **959 / 856 / 1501 棵樹**，使室溫 MAE 全面大降（View A `-0.07934`、View B `-0.05643`、View C `-0.03138`），這是完全真實的欠擬合修正。
 2. **單季驗證對「零膨脹耗能目標」有 Early Stopping 錯位陷阱**：

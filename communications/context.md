@@ -11,6 +11,6 @@
 | 2026-12-04 | 室內溫度與 HVAC 耗能預測方法文獻調查 | 完成 | GBDT 是值得優先驗證的基線；文獻任務與本競賽的測試期資訊不同，無法直接判定 SOTA | [文獻調查](research/2026-12-04-hvac-methods.md) |
 | 2026-12-04 | 中位數與 LightGBM 時間切分基線 | 部分完成 | 9 月加權 MAE 分別為 3.6716 與 1.9949；使用者回報 leaderboard 2.15367；後續方法比較待執行 | [實驗紀錄](experiments/2026-12-04-lightgbm-baseline.md) |
 | 2026-12-04 | HVAC 開關狀態、Deadband 與溫差動態分析 | 完成 | 推翻 `both_on` 來自死區交叉直覺（99.1% 在 `deadband>0`、95.3% 為 Setpoint 切換瞬間）；驗證溫差+4h滑動平均與 Setpoint 階躍強烈驅動開關與耗能 | [2026-12-04-hvac-regime-and-temp-gap.md](eda/2026-12-04-hvac-regime-and-temp-gap.md) |
-| 2026-12-04 | 多視角 CV 框架建置與基準／`dayofyear`／Early Stopping 評測 | 完成 | `hvac_all` 在 View A/B/C 皆勝過基線（`1.66290`/`1.69063`/`1.93219`）；ES 揭示室溫欠擬合（~959 樹降至 `1.01391`）但 Q1 驗證會過早截斷冷氣（25.2 樹）；已產出 `viewA_5fold` 與 `_es` 兩份提交檔 | [2026-12-04-multiview-cv-benchmark.md](experiments/2026-12-04-multiview-cv-benchmark.md) |
+| 2026-12-04 | 多視角 CV 框架建置與基準／`dayofyear`／Early Stopping 評測 | 完成 | `hvac_all` View A/B/C 皆勝過基線；實測 LB 穩定下降：`baseline` `2.15367` → `hvac_all` `2.11229` → `viewA_5fold` `2.10638` → `viewA_5fold_es` `2.10320` | [2026-12-04-multiview-cv-benchmark.md](experiments/2026-12-04-multiview-cv-benchmark.md) |
 | 2026-12-04 | LightGBM HVAC 特徵消融 | 完成 | deadband、設定值變化與滾動溫差全部加入時，9 月加權 MAE 由 1.99492 降至 1.93219 | [實驗紀錄](experiments/2026-12-04-hvac-feature-ablation.md) |
 | 2026-12-04 | HVAC 分箱規則與室溫差分 | 完成初步比較 | 規則歸零及兩種室溫差分在 9 月均未優於直接模型；耗能差分未測 | [實驗紀錄](experiments/2026-12-04-regime-difference.md) |
