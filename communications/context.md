@@ -10,3 +10,4 @@
 | 2026-12-04 | 互動式 HTML EDA 報告生成 | 完成 | 以 `src/build_eda_html.py` 產出含 9 組 Plotly 互動圖表、側邊導覽與住戶切換器之獨立 HTML 報告 | [eda_report.html](eda/eda_report.html) |
 | 2026-12-04 | 室內溫度與 HVAC 耗能預測方法文獻調查 | 完成 | GBDT 是值得優先驗證的基線；文獻任務與本競賽的測試期資訊不同，無法直接判定 SOTA | [文獻調查](research/2026-12-04-hvac-methods.md) |
 | 2026-12-04 | 中位數與 LightGBM 時間切分基線 | 部分完成 | 9 月加權 MAE 分別為 3.6716 與 1.9949；使用者回報 leaderboard 2.15367；後續方法比較待執行 | [實驗紀錄](experiments/2026-12-04-lightgbm-baseline.md) |
+| 2026-12-04 | HVAC 開關狀態、Deadband 與溫差動態分析 | 完成 | 推翻 `both_on` 來自死區交叉直覺（99.1% 在 `deadband>0`、95.3% 為 Setpoint 切換瞬間）；驗證溫差+4h滑動平均與 Setpoint 階躍強烈驅動開關與耗能 | [2026-12-04-hvac-regime-and-temp-gap.md](eda/2026-12-04-hvac-regime-and-temp-gap.md) |
