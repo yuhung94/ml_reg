@@ -104,6 +104,7 @@ View A TAES 各折詳細數據：
 - **Test Q4 預測均值**：`indoor_temperature = 70.32824`、`cooling_energy = 0.89032`、`heating_energy = 1.15301`、`fan_energy = 4.89691`。
 - **`cooling_energy` 修正效果顯著**：先前的 `hvac_all_viewA_5fold_es.csv` 因 `cooling_energy` 在 Q1 提早停在 `25.2` 樹，導致 Test 冷氣均值掉到 `0.51547`；本次固定 400 樹保護後恢復至 **`0.89032`**（與未經 Q1 截斷的 `hvac_all_viewA_5fold.csv` 之 `0.93068` 一致；兩者逐列 MAD 為 `0.23060`）。
 - 與前版 `hvac_all_viewA_5fold_es.csv`（LB `2.10320`）之逐列 MAD：`indoor=0.82946`, `cool=0.41899`, `heat=0.33611`, `fan=0.41716`。
+- **實測 Kaggle Leaderboard（使用者回報）**：**`1.93369`**（較前版 `2.10320` 大幅降低 **`-0.16951`**、較最初 `lightgbm_baseline.csv` 之 `2.15367` 累計降低 **`-0.21998`**）。
 
 ---
 
