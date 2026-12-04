@@ -96,7 +96,57 @@ View A 的 OOF 分數是將 5 折全部 `144,384` 筆（`143,923` 筆有效標�
 
 ---
 
-## 6. 關鍵結論與詮釋
+## 6. View A 5-Fold 集成與 Early Stopping（`max_iter=2000, es=50`）比較
+
+為驗證「View A 5-Fold 預測平均（Bagging）」與「Early Stopping」對三視角評測及測試集預測的影響，於 `src/cv_eval.py` 加入 `--submit-view-a`、`--early-stopping` 與 `--save-view-a-sub`，使用同一組 `hvac_all`（18 特徵）比較固定 300 棵樹與 Early Stopping（`n_estimators=2000`, `early_stopping_rounds=50`, `n_jobs=8`）：
+
+```bash
+~/myenv/bin/python src/cv_eval.py --submit-view-a hvac_all
+~/myenv/bin/python src/cv_eval.py --variants hvac_all --iterations 2000 --early-stopping 50 --n-jobs 8 --save-view-a-sub
+```
+
+### 6.1 固定 300 棵樹 vs Early Stopping 三視角表現
+
+| 視角 | 設定 | 室溫 MAE (0.4) | 冷氣 MAE (0.2) | 暖氣 MAE (0.2) | 風扇 MAE (0.2) | **加權 MAE** | 各目標平均 `best_iteration_`（室內 / 冷 / 暖 / 風扇） |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| **View A (`q1_group_ood`)** | 固定 300 棵樹 | 1.09325 | 0.59338 | 2.43934 | 3.09530 | 1.66290 | `300 / 300 / 300 / 300` |
+| **View A (`q1_group_ood`)** | **ES (2000, p=50)** | **1.01391** | **0.56748** | **2.42740** | **3.09286** | **1.62311** | **`959.2 / 25.2 / 404.0 / 179.6`** |
+| **View B (`q1_time_extrap`)** | 固定 300 棵樹 | 1.12882 | 0.60639 | 2.37918 | 3.20995 | 1.69063 | `300 / 300 / 300 / 300` |
+| **View B (`q1_time_extrap`)** | **ES (2000, p=50)** | **1.07239** | **0.58478** | **2.34234** | **3.20993** | **1.65636** | **`856.0 / 27.0 / 1173.0 / 296.0`** |
+| **View C (`sep_forward`)** | 固定 300 棵樹 | 1.12093 | 3.25575 | 0.08807 | 4.07528 | 1.93219 | `300 / 300 / 300 / 300` |
+| **View C (`sep_forward`)** | **ES (2000, p=50)** | **1.08955** | **3.25297** | **0.08696** | **4.06619** | **1.91705** | **`1501.0 / 377.0 / 1.0 / 395.0`** |
+
+View A Early Stopping 各折詳細 `best_iteration_` 與加權 MAE：
+- `fold_weighted_maes`：`[1.29374, 1.59334, 1.73203, 1.50004, 2.00592]`（固定 300 棵樹為 `[1.34305, 1.63992, 1.76607, 1.53432, 2.04044]`）
+- `indoor_temperature`: `[1112, 1226, 756, 814, 888]`
+- `cooling_energy`: `[29, 20, 1, 51, 25]`
+- `heating_energy`: `[92, 927, 481, 149, 371]`
+- `fan_energy`: `[164, 128, 143, 82, 381]`
+
+### 6.2 測試集提交檔產出與差異統計
+
+| 提交檔 | 訓練方式 | 檔案大小 | 室溫均值 | 冷氣均值 | 暖氣均值 | 風扇均值 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `submissions/lightgbm_hvac_all.csv` | 全量 100% 固定 300 棵樹 | ~56 MB | 71.06356 | 0.93407 | 1.36963 | 5.13235 |
+| `submissions/lightgbm_hvac_all_viewA_5fold.csv` | View A 5-Fold 固定 300 棵樹平均 | 67,743,119 B | 71.03030 | 0.93068 | 1.15012 | 5.07759 |
+| `submissions/lightgbm_hvac_all_viewA_5fold_es.csv` | View A 5-Fold Early Stopping 平均 | 59,601,785 B | 70.90798 | 0.51547 | 1.14443 | 5.03222 |
+
+與基準檔的測試集逐列平均絕對差異（MAD）：
+- `viewA_5fold` vs `hvac_all`（全量）：`indoor=0.15647`, `cool=0.14411`, `heat=0.32109`, `fan=0.32381`
+- `viewA_5fold_es` vs `hvac_all`（全量）：`indoor=0.42407`, `cool=0.43473`, `heat=0.32758`, `fan=0.34107`
+- `viewA_5fold_es` vs `viewA_5fold`：`indoor=0.41153`, `cool=0.41668`, `heat=0.02301`, `fan=0.10660`
+
+### 6.3 關鍵洞察：為什麼 Early Stopping 在此資料集出現兩極行為？
+
+1. **`indoor_temperature`（佔 40% 權重）明顯在 300 棵樹欠擬合**：三個視角分別收斂在平均 **959 / 856 / 1501 棵樹**，使室溫 MAE 全面大降（View A `-0.07934`、View B `-0.05643`、View C `-0.03138`），這是完全真實的欠擬合修正。
+2. **單季驗證對「零膨脹耗能目標」有 Early Stopping 錯位陷阱**：
+   - View A 只看 Q1 冬季（冷氣 >96% 為零），`cooling_energy` 只需預測接近 0 即可壓低 Q1 L1 誤差，導致 Early Stopping 在 **1–51 棵樹（平均 25.2 棵）** 就強行停止，把 Q4 整體冷氣預測均值從 `0.93068` 腰斬到 **`0.51547`**（極可能在 Q4 暖秋時段如 10 月嚴重低估製冷）。
+   - 同理，View C 只看 9 月（暖氣 99.3% 為零），`heating_energy` 在 **第 1 棵樹** 就停止了。
+3. **實務結論**：各目標不應共用固定 300 棵樹，也不應拿單一冷季停止點去截斷冷氣模型（或拿 9 月去截斷暖氣模型）。建議改為**依目標設定合適樹數或採跨全季均衡驗證集決定 Early Stopping**（例如讓 `indoor_temperature` 跑 `800–1200` 棵樹，而 `cooling_energy` 維持在 `300–400` 棵樹以上）。
+
+---
+
+## 7. 關鍵結論與詮釋
 
 1. **Sanity Check 精確對齊**：`sep_forward` 上 `baseline`（`1.99492`）與 `hvac_all`（`1.93219`）與先前獨立腳本跑出的數值完全一致（至小數第五位），確認三視角框架與特徵工程實作無誤。
 2. **`hvac_all`（deadband + setpoint change + 2h/4h rolling gap）在冷季同樣全面勝出**：
@@ -109,7 +159,7 @@ View A 的 OOF 分數是將 5 折全部 `144,384` 筆（`143,923` 筆有效標�
 
 ---
 
-## 7. 限制與注意事項
+## 8. 限制與注意事項
 
 - 目前評測僅固定在預設 LightGBM L1（300 棵樹、無 early stopping、無住戶統計/多日慣性特徵）的條件下進行。
 - 單組變體在 `n_jobs=4` 跑完 28 個 LightGBM 模型約需 4–4.9 分鐘；後續做快速特徵消融時可優先指定 `--variants` 或先以 View A + View B 搭配較高 `n_jobs` 篩選後再跑完整對照。

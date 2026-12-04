@@ -124,9 +124,15 @@ def fit_predict_lgbm(
     x_val: pd.DataFrame,
     iterations: int,
     n_jobs: int,
-) -> pd.DataFrame:
-    """Fit independent L1 LightGBM regressors per target and predict on validation."""
-    output = {}
+    y_val: pd.DataFrame | None = None,
+    early_stopping_rounds: int = 0,
+    x_test: pd.DataFrame | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame | None, dict[str, int]]:
+    """Fit independent L1 LightGBM regressors per target and predict on val/test."""
+    val_out = {}
+    test_out = {} if x_test is not None else None
+    best_iters: dict[str, int] = {}
+    use_es = early_stopping_rounds > 0 and y_val is not None
     for target in TARGETS:
         mask = y_train[target].notna()
         model = lgb.LGBMRegressor(
@@ -138,10 +144,89 @@ def fit_predict_lgbm(
             n_jobs=n_jobs,
             random_state=42,
         )
-        model.fit(x_train.loc[mask], y_train.loc[mask, target])
+        if use_es:
+            val_mask = y_val[target].notna()
+            model.fit(
+                x_train.loc[mask],
+                y_train.loc[mask, target],
+                eval_set=[(x_val.loc[val_mask], y_val.loc[val_mask, target])],
+                eval_metric="l1",
+                callbacks=[lgb.early_stopping(early_stopping_rounds, verbose=False)],
+            )
+            best_iters[target] = int(model.best_iteration_ or iterations)
+        else:
+            model.fit(x_train.loc[mask], y_train.loc[mask, target])
+            best_iters[target] = int(iterations)
+
         pred = model.predict(x_val)
-        output[target] = pred if target == TARGETS[0] else np.maximum(pred, 0.0)
-    return pd.DataFrame(output, index=x_val.index)
+        val_out[target] = pred if target == TARGETS[0] else np.maximum(pred, 0.0)
+        if x_test is not None:
+            t_pred = model.predict(x_test)
+            test_out[target] = t_pred if target == TARGETS[0] else np.maximum(t_pred, 0.0)
+    val_df = pd.DataFrame(val_out, index=x_val.index)
+    test_df = pd.DataFrame(test_out, index=x_test.index) if x_test is not None else None
+    return val_df, test_df, best_iters
+
+
+def write_view_a_submission(
+    variant: str,
+    fold_test_preds: list[pd.DataFrame],
+    test: pd.DataFrame,
+    agg: str,
+    early_stopping_rounds: int,
+) -> Path:
+    """Aggregate View A 5-fold test predictions, verify integrity, save CSV, and log diffs."""
+    stacked = np.stack([df[TARGETS].to_numpy() for df in fold_test_preds], axis=0)
+    agg_arr = np.median(stacked, axis=0) if agg == "median" else np.mean(stacked, axis=0)
+    agg_df = pd.DataFrame(agg_arr, index=test.index, columns=TARGETS)
+    for col in TARGETS[1:]:
+        agg_df[col] = np.maximum(agg_df[col], 0.0)
+
+    submission = pd.read_csv(ROOT / "data/raw/sample_submission.csv", usecols=["id"])
+    if not test["id"].is_unique or not submission["id"].is_unique:
+        raise ValueError("IDs must be unique")
+    out = submission.merge(
+        pd.concat([test[["id"]], agg_df], axis=1),
+        on="id",
+        how="left",
+        validate="one_to_one",
+    )
+    if (
+        len(out) != len(test)
+        or not np.isfinite(out[TARGETS].to_numpy()).all()
+        or (out[TARGETS[1:]] < 0).any().any()
+    ):
+        raise ValueError("Invalid submission output")
+
+    sub_dir = ROOT / "submissions"
+    sub_dir.mkdir(parents=True, exist_ok=True)
+    suffix = "_es" if early_stopping_rounds > 0 else ""
+    out_path = sub_dir / f"lightgbm_{variant}_viewA_5fold{suffix}.csv"
+    out.to_csv(out_path, index=False)
+    print(f"Saved {out_path} ({out_path.stat().st_size:,} bytes)", flush=True)
+
+    print("\n--- Test Prediction Means ---")
+    print(out[TARGETS].mean().round(5).to_string())
+
+    ref_names = ["lightgbm_hvac_all.csv"]
+    if early_stopping_rounds > 0:
+        ref_names.append(f"lightgbm_{variant}_viewA_5fold.csv")
+    for ref_name in ref_names:
+        ref_path = sub_dir / ref_name
+        if ref_path.exists():
+            ref = pd.read_csv(ref_path)
+            merged = out.merge(
+                ref, on="id", suffixes=("_cur", "_ref"), validate="one_to_one"
+            )
+            print(f"\n--- Difference vs submissions/{ref_name} ---")
+            for t in TARGETS:
+                mad = float((merged[f"{t}_cur"] - merged[f"{t}_ref"]).abs().mean())
+                mean_cur = float(merged[f"{t}_cur"].mean())
+                mean_ref = float(merged[f"{t}_ref"].mean())
+                print(
+                    f"  {t:20s}: MAD={mad:.5f} | mean_cur={mean_cur:.5f} | mean_ref={mean_ref:.5f}"
+                )
+    return out_path
 
 
 def evaluate_variant(
@@ -152,29 +237,53 @@ def evaluate_variant(
     splits: dict,
     iterations: int,
     n_jobs: int,
+    early_stopping_rounds: int = 0,
+    x_test_all: pd.DataFrame | None = None,
+    test: pd.DataFrame | None = None,
+    save_view_a_sub: bool = False,
+    agg: str = "mean",
 ) -> dict[str, dict]:
-    """Evaluate a feature set across View A, View B, and View C."""
+    """Evaluate a feature set across View A, View B, and View C (optional ES & View A sub)."""
     results: dict[str, dict] = {}
     t0 = time.time()
     for view_key, spec in splits.items():
         eval_idx = spec["eval_idx"]
         oof = pd.DataFrame(index=eval_idx, columns=TARGETS, dtype=float)
         fold_scores = []
+        fold_best_iters: dict[str, list[int]] = {t: [] for t in TARGETS}
+        collect_test = save_view_a_sub and view_key == "q1_group_ood" and x_test_all is not None and test is not None
+        fold_test_preds: list[pd.DataFrame] = []
+
         for f in spec["folds"]:
             fit_idx = f["fit_idx"]
             val_idx = f["val_idx"]
-            pred = fit_predict_lgbm(
+            pred, test_pred, best_iters = fit_predict_lgbm(
                 x_train_all.loc[fit_idx, cols],
                 train.loc[fit_idx],
                 x_train_all.loc[val_idx, cols],
                 iterations=iterations,
                 n_jobs=n_jobs,
+                y_val=train.loc[val_idx],
+                early_stopping_rounds=early_stopping_rounds,
+                x_test=x_test_all[cols] if collect_test else None,
             )
             oof.loc[val_idx, TARGETS] = pred[TARGETS]
             fs = scores(train.loc[val_idx], pred)
             fold_scores.append(fs["weighted_mae"])
+            for t in TARGETS:
+                fold_best_iters[t].append(best_iters[t])
+            if collect_test:
+                assert test_pred is not None
+                tp = test_pred.copy()
+                tp.index = test.index
+                fold_test_preds.append(tp)
+
         overall = scores(train.loc[eval_idx], oof)
         overall["fold_weighted_maes"] = [round(v, 5) for v in fold_scores]
+        overall["best_iterations"] = fold_best_iters
+        overall["best_iter_means"] = {
+            t: round(float(np.mean(fold_best_iters[t])), 1) for t in TARGETS
+        }
         results[view_key] = overall
         print(
             f"  {name:16s} | {view_key:15s} | weighted={overall['weighted_mae']:.5f} "
@@ -182,8 +291,85 @@ def evaluate_variant(
             f"heat={overall['heating_energy']:.5f}, fan={overall['fan_energy']:.5f})",
             flush=True,
         )
+        if early_stopping_rounds > 0:
+            print(
+                f"    best_iters mean={overall['best_iter_means']} | per_fold={fold_best_iters}",
+                flush=True,
+            )
+        if collect_test:
+            write_view_a_submission(
+                name, fold_test_preds, test, agg, early_stopping_rounds
+            )
+
     print(f"  -> finished variant '{name}' ({len(cols)} features) in {time.time() - t0:.1f}s", flush=True)
     return results
+
+
+def run_submit_view_a(
+    variant: str,
+    cols: list[str],
+    x_train_all: pd.DataFrame,
+    x_test_all: pd.DataFrame,
+    train: pd.DataFrame,
+    test: pd.DataFrame,
+    splits: dict,
+    iterations: int,
+    n_jobs: int,
+    agg: str,
+    early_stopping_rounds: int = 0,
+) -> None:
+    """Train View A 5-fold models, verify OOF, aggregate test predictions, and write submission."""
+    spec = splits["q1_group_ood"]
+    eval_idx = spec["eval_idx"]
+    oof = pd.DataFrame(index=eval_idx, columns=TARGETS, dtype=float)
+    fold_test_preds: list[pd.DataFrame] = []
+    fold_scores: list[float] = []
+    fold_best_iters: dict[str, list[int]] = {t: [] for t in TARGETS}
+
+    t0 = time.time()
+    for f in spec["folds"]:
+        fit_idx = f["fit_idx"]
+        val_idx = f["val_idx"]
+        val_pred, test_pred, best_iters = fit_predict_lgbm(
+            x_train_all.loc[fit_idx, cols],
+            train.loc[fit_idx],
+            x_train_all.loc[val_idx, cols],
+            iterations=iterations,
+            n_jobs=n_jobs,
+            y_val=train.loc[val_idx],
+            early_stopping_rounds=early_stopping_rounds,
+            x_test=x_test_all[cols],
+        )
+        oof.loc[val_idx, TARGETS] = val_pred[TARGETS]
+        fs = scores(train.loc[val_idx], val_pred)
+        fold_scores.append(fs["weighted_mae"])
+        for t in TARGETS:
+            fold_best_iters[t].append(best_iters[t])
+        assert test_pred is not None
+        test_pred_reset = test_pred.copy()
+        test_pred_reset.index = test.index
+        fold_test_preds.append(test_pred_reset)
+        print(
+            f"  fold {f['fold']} done: val_weighted={fs['weighted_mae']:.5f} best_iters={best_iters}",
+            flush=True,
+        )
+
+    overall = scores(train.loc[eval_idx], oof)
+    print(
+        f"\n[View A 5-Fold OOF | {variant}] weighted={overall['weighted_mae']:.5f} "
+        f"(indoor={overall['indoor_temperature']:.5f}, cool={overall['cooling_energy']:.5f}, "
+        f"heat={overall['heating_energy']:.5f}, fan={overall['fan_energy']:.5f})",
+        flush=True,
+    )
+    print(f"Fold weighted MAEs: {[round(v, 5) for v in fold_scores]}", flush=True)
+    if early_stopping_rounds > 0:
+        means = {t: round(float(np.mean(fold_best_iters[t])), 1) for t in TARGETS}
+        print(f"Best iterations mean={means} | per_fold={fold_best_iters}", flush=True)
+
+    write_view_a_submission(
+        variant, fold_test_preds, test, agg, early_stopping_rounds
+    )
+    print(f"Total elapsed: {time.time() - t0:.1f}s", flush=True)
 
 
 def main() -> None:
@@ -197,6 +383,29 @@ def main() -> None:
     )
     parser.add_argument("--iterations", type=int, default=300)
     parser.add_argument("--n-jobs", type=int, default=4)
+    parser.add_argument(
+        "--submit-view-a",
+        choices=list(ALL_VARIANTS.keys()),
+        default=None,
+        help="Generate View A 5-fold ensemble submission for a specific variant.",
+    )
+    parser.add_argument(
+        "--early-stopping",
+        type=int,
+        default=0,
+        help="Early stopping rounds on each fold's validation set (0 disables).",
+    )
+    parser.add_argument(
+        "--save-view-a-sub",
+        action="store_true",
+        help="While running multi-view eval, also save View A 5-fold ensemble submission for the evaluated variant(s).",
+    )
+    parser.add_argument(
+        "--agg",
+        choices=["mean", "median"],
+        default="mean",
+        help="Aggregation across View A 5 folds for test predictions.",
+    )
     args = parser.parse_args()
 
     train = pd.read_csv(ROOT / "data/raw/train.csv")
@@ -206,6 +415,7 @@ def main() -> None:
     t_feat = time.time()
     x_combined = make_features(combined)
     x_train_all = x_combined.loc[train.index]
+    x_test_all = x_combined.loc[combined.index[len(train):]]
     print(f"Prepared features shape={x_train_all.shape} in {time.time() - t_feat:.1f}s", flush=True)
 
     base_cols = list(features(train).columns)
@@ -214,8 +424,29 @@ def main() -> None:
     splits = build_splits(train)
     print_split_summary(train, splits)
 
+    if args.submit_view_a is not None:
+        cols = ALL_VARIANTS[args.submit_view_a](base_cols, all_cols)
+        print(
+            f"\nGenerating View A 5-fold ({args.agg}, es={args.early_stopping}) submission for '{args.submit_view_a}' ({len(cols)} features)...",
+            flush=True,
+        )
+        run_submit_view_a(
+            args.submit_view_a,
+            cols,
+            x_train_all,
+            x_test_all,
+            train,
+            test,
+            splits,
+            args.iterations,
+            args.n_jobs,
+            args.agg,
+            early_stopping_rounds=args.early_stopping,
+        )
+        return
+
     print("\n" + "=" * 88)
-    print("RUNNING MULTI-VIEW CV BENCHMARK")
+    print(f"RUNNING MULTI-VIEW CV BENCHMARK (max_iter={args.iterations}, early_stopping={args.early_stopping})")
     print("=" * 88, flush=True)
 
     summary_rows = []
@@ -224,7 +455,18 @@ def main() -> None:
         cols = ALL_VARIANTS[var_name](base_cols, all_cols)
         print(f"\n[Variant: {var_name}] ({len(cols)} features)", flush=True)
         res = evaluate_variant(
-            var_name, cols, x_train_all, train, splits, args.iterations, args.n_jobs
+            var_name,
+            cols,
+            x_train_all,
+            train,
+            splits,
+            args.iterations,
+            args.n_jobs,
+            early_stopping_rounds=args.early_stopping,
+            x_test_all=x_test_all,
+            test=test,
+            save_view_a_sub=args.save_view_a_sub,
+            agg=args.agg,
         )
         full_json[var_name] = res
         for view_key, sc in res.items():
