@@ -9,3 +9,4 @@
 | 2026-12-04 | 補充 EDA 視覺化圖表（繁體中文） | 完成 | 以 `src/eda_plots.py` 產出 9 張高解析度 PNG 圖表（含 3 戶代表性 7 日時序曲線）並嵌入報告 | [eda_report.md](eda/eda_report.md) |
 | 2026-12-04 | 互動式 HTML EDA 報告生成 | 完成 | 以 `src/build_eda_html.py` 產出含 9 組 Plotly 互動圖表、側邊導覽與住戶切換器之獨立 HTML 報告 | [eda_report.html](eda/eda_report.html) |
 | 2026-12-04 | 室內溫度與 HVAC 耗能預測方法文獻調查 | 完成 | GBDT 是值得優先驗證的基線；文獻任務與本競賽的測試期資訊不同，無法直接判定 SOTA | [文獻調查](research/2026-12-04-hvac-methods.md) |
+| 2026-12-04 | 中位數與 LightGBM 時間切分基線 | 部分完成 | 9 月加權 MAE 分別為 3.6716 與 1.9949；後續方法比較待執行 | [實驗紀錄](experiments/2026-12-04-lightgbm-baseline.md) |

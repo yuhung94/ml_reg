@@ -25,3 +25,13 @@ To download the data again:
 kaggle competitions download -c ntu-115-1-ml-learning-tech-reg-game
 unzip -n ntu-115-1-ml-learning-tech-reg-game.zip -d data/raw
 ```
+
+## Baseline
+
+With LightGBM, pandas and NumPy installed in `~/myenv`, run:
+
+```bash
+~/myenv/bin/python src/baseline.py --iterations 300 --submit
+```
+
+This evaluates a September time split and writes `submissions/lightgbm_baseline.csv`.
