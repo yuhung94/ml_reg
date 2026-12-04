@@ -12,6 +12,7 @@ source ~/myenv/bin/activate
 
 ## Structure
 
+- `communications/`: experiment and analysis records; see the [overview](communications/context.md).
 - `docs/`: dataset documentation.
 - `data/raw/`: downloaded competition data (`train.csv`, `test.csv`, and `sample_submission.csv`); ignored by Git.
 - `notebooks/`: exploratory analysis and experiments.
