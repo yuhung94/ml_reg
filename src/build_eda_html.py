@@ -15,6 +15,13 @@ try:
         load_data,
         select_representative_households,
     )
+    from eda_hvac_regimes import (
+        DEADBAND_ORDER,
+        REGIME_ORDER,
+        classify_deadband,
+        fast_corr,
+        fast_roc_auc,
+    )
 except ImportError:
     from src.eda_plots import (
         NUM_FEATURES,
@@ -22,6 +29,13 @@ except ImportError:
         get_household_quarter_groups,
         load_data,
         select_representative_households,
+    )
+    from src.eda_hvac_regimes import (
+        DEADBAND_ORDER,
+        REGIME_ORDER,
+        classify_deadband,
+        fast_corr,
+        fast_roc_auc,
     )
 
 
@@ -329,7 +343,285 @@ def build_payload(train: pd.DataFrame, test: pd.DataFrame) -> dict:
             }
         )
     payload["fig9"] = hh_series
+    payload.update(build_regime_payload(train, test))
     return payload
+
+
+def build_regime_payload(train: pd.DataFrame, test: pd.DataFrame) -> dict:
+    """Compute payloads for Section 10 (fig10, fig11, fig12): HVAC regimes, deadband & temp gaps."""
+    tr = train.sort_values(["household_id", "timestamp"]).reset_index(drop=True)
+    te = test.sort_values(["household_id", "timestamp"]).reset_index(drop=True)
+
+    for df_part in (tr, te):
+        df_part["deadband"] = (
+            df_part["Indoor_CoolSetpoint"] - df_part["Indoor_HeatSetpoint"]
+        )
+        df_part["deadband_bin"] = classify_deadband(df_part["deadband"])
+        df_part["cool_gap"] = (
+            df_part["Outdoor_Temperature"] - df_part["Indoor_CoolSetpoint"]
+        )
+        df_part["heat_gap"] = (
+            df_part["Indoor_HeatSetpoint"] - df_part["Outdoor_Temperature"]
+        )
+
+    tr["indoor_cool_gap"] = tr["indoor_temperature"] - tr["Indoor_CoolSetpoint"]
+    tr["indoor_heat_gap"] = tr["Indoor_HeatSetpoint"] - tr["indoor_temperature"]
+
+    g = tr.groupby("household_id", sort=False)
+    tr["delta_cool_sp"] = g["Indoor_CoolSetpoint"].diff()
+    tr["delta_heat_sp"] = g["Indoor_HeatSetpoint"].diff()
+    prev_sched = g["Schedule"].shift(1)
+    tr["schedule_changed"] = (
+        tr["Schedule"].notna() & prev_sched.notna() & (tr["Schedule"] != prev_sched)
+    )
+
+    for label, win in [("2h", 4), ("4h", 8), ("6h", 12), ("12h", 24)]:
+        tr[f"cool_gap_{label}"] = g["cool_gap"].transform(
+            lambda s, w=win: s.rolling(w, min_periods=1).mean()
+        )
+        tr[f"heat_gap_{label}"] = g["heat_gap"].transform(
+            lambda s, w=win: s.rolling(w, min_periods=1).mean()
+        )
+
+    valid_mask = tr[TARGETS].notna().all(axis=1)
+    cool_on = tr["cooling_energy"] > 0
+    heat_on = tr["heating_energy"] > 0
+    regime_full = np.full(len(tr), "missing", dtype=object)
+    regime_full[valid_mask & (~cool_on) & (~heat_on)] = "off"
+    regime_full[valid_mask & cool_on & (~heat_on)] = "cool_only"
+    regime_full[valid_mask & (~cool_on) & heat_on] = "heat_only"
+    regime_full[valid_mask & cool_on & heat_on] = "both_on"
+    tr["regime"] = regime_full
+
+    g_reg = tr.groupby("household_id", sort=False)["regime"]
+    tr["prev_regime"] = g_reg.shift(1).fillna("start")
+    tr["next_regime"] = g_reg.shift(-1).fillna("end")
+    tr["month"] = tr["timestamp"].dt.month
+
+    df = tr[valid_mask].copy()
+    df["regime"] = pd.Categorical(df["regime"], categories=REGIME_ORDER, ordered=True)
+
+    # --- Fig 10: Deadband + both_on causes + Monthly ---
+    ct = pd.crosstab(df["deadband_bin"], df["regime"]).reindex(
+        index=DEADBAND_ORDER, columns=REGIME_ORDER, fill_value=0
+    )
+    row_sum = ct.sum(axis=1)
+    te_counts = te["deadband_bin"].value_counts().reindex(DEADBAND_ORDER, fill_value=0)
+    db_labels = [
+        "缺失 (missing)",
+        "< 0 (Cool < Heat)",
+        "= 0 (Cool == Heat)",
+        "(0, 3]",
+        "(3, 6]",
+        "(6, 10]",
+        "> 10",
+    ]
+
+    both = df[df["regime"] == "both_on"]
+    n_both = len(both)
+    any_sp_chg = (both["delta_cool_sp"].notna() & (both["delta_cool_sp"] != 0)) | (
+        both["delta_heat_sp"].notna() & (both["delta_heat_sp"] != 0)
+    )
+    prev_s = both["prev_regime"].astype(str)
+    next_s = both["next_regime"].astype(str)
+    flip_mask = ((prev_s == "cool_only") & (next_s == "heat_only")) | (
+        (prev_s == "heat_only") & (next_s == "cool_only")
+    )
+    consec_mask = (prev_s == "both_on") | (next_s == "both_on")
+
+    both_counts = [
+        int((both["deadband"] < 0).sum()),
+        int((both["deadband"] == 0).sum()),
+        int((both["deadband"] > 0).sum()),
+        int(any_sp_chg.sum()),
+        int(both["schedule_changed"].sum()),
+        int(flip_mask.sum()),
+        int(consec_mask.sum()),
+    ]
+    both_labels = [
+        "deadband < 0 (設定交叉)",
+        "deadband = 0 (無緩衝死區)",
+        "deadband > 0 (仍有緩衝)",
+        "目標溫度剛改變 (Setpoint 切換)",
+        "排程剛切換 (Schedule 切換)",
+        "冷暖直接反轉 (cool↔heat)",
+        "為連續 both_on 段落",
+    ]
+
+    m_ct = pd.crosstab(df["month"], df["regime"])[REGIME_ORDER]
+    m_pct = m_ct.div(m_ct.sum(axis=1), axis=0) * 100.0
+
+    fig10 = {
+        "deadband": {
+            "bins": db_labels,
+            "train_rows": clean_list(row_sum),
+            "train_pct": clean_list(row_sum / len(df) * 100.0),
+            "test_pct": clean_list(te_counts / len(te) * 100.0),
+            "off_pct": clean_list(ct["off"] / row_sum * 100.0),
+            "cool_only_pct": clean_list(ct["cool_only"] / row_sum * 100.0),
+            "heat_only_pct": clean_list(ct["heat_only"] / row_sum * 100.0),
+            "both_on_pct": clean_list(ct["both_on"] / row_sum * 100.0),
+        },
+        "both_on": {
+            "total": int(n_both),
+            "labels": both_labels,
+            "counts": both_counts,
+            "pcts": [round(c / n_both * 100.0, 2) for c in both_counts],
+        },
+        "monthly": {
+            "months": [f"{int(m)}月" for m in m_pct.index],
+            "off_pct": clean_list(m_pct["off"]),
+            "cool_only_pct": clean_list(m_pct["cool_only"]),
+            "heat_only_pct": clean_list(m_pct["heat_only"]),
+            "both_on_pct": clean_list(m_pct["both_on"]),
+            "total_rows": clean_list(m_ct.sum(axis=1)),
+        },
+    }
+
+    # --- Fig 11: 5°F Binned Response Curves & Recovery Spikes ---
+    def build_curve_dict(gap_col: str, target_col: str, lo: int, hi: int) -> dict:
+        edges = [-np.inf] + list(range(lo, hi + 1, 5)) + [np.inf]
+        labels = [f"<{lo}"] + [
+            f"[{a},{b})" for a, b in zip(range(lo, hi, 5), range(lo + 5, hi + 1, 5))
+        ] + [f">={hi}"]
+        sub = df[[gap_col, target_col]].dropna().copy()
+        sub["bin"] = pd.cut(sub[gap_col], bins=edges, labels=labels, right=False)
+        sub["is_on"] = (sub[target_col] > 0).astype(float)
+        sub["is_sat"] = (sub[target_col] >= 30.0).astype(float)
+        grp = sub.groupby("bin", observed=False)
+        on_grp = sub[sub[target_col] > 0].groupby("bin", observed=False)[target_col]
+        mids = [lo - 2.5] + [a + 2.5 for a in range(lo, hi, 5)] + [hi + 2.5]
+        return {
+            "labels": labels,
+            "mid_x": clean_list(mids),
+            "n": clean_list(grp.size().reindex(labels, fill_value=0)),
+            "p_on_pct": clean_list((grp["is_on"].mean() * 100.0).reindex(labels)),
+            "p_sat30_pct": clean_list((grp["is_sat"].mean() * 100.0).reindex(labels)),
+            "e_energy": clean_list(grp[target_col].mean().reindex(labels)),
+            "e_given_on": clean_list(on_grp.mean().reindex(labels)),
+            "med_given_on": clean_list(on_grp.median().reindex(labels)),
+        }
+
+    def build_spike_dict(
+        gap_col: str, gap_lo: float, gap_hi: float, delta_col: str, target_col: str
+    ) -> dict:
+        sub = df[
+            (df[gap_col] >= gap_lo)
+            & (df[gap_col] <= gap_hi)
+            & df[delta_col].notna()
+        ].copy()
+        d = sub[delta_col].to_numpy()
+        order = ["<= -2°F", "(-2, 0)°F", "== 0°F", "(0, +2)°F", ">= +2°F"]
+        cats = np.select(
+            [d <= -2.0, (d > -2.0) & (d < 0.0), d == 0.0, (d > 0.0) & (d < 2.0), d >= 2.0],
+            order,
+            default="other",
+        )
+        sub["step_cat"] = pd.Categorical(cats, categories=order, ordered=True)
+        sub["is_on"] = (sub[target_col] > 0).astype(float) * 100.0
+        grp = sub.groupby("step_cat", observed=False)
+        on_grp = sub[sub[target_col] > 0].groupby("step_cat", observed=False)[target_col]
+        return {
+            "labels": order,
+            "n": clean_list(grp.size().reindex(order, fill_value=0)),
+            "p_on_pct": clean_list(grp["is_on"].mean().reindex(order)),
+            "e_energy": clean_list(grp[target_col].mean().reindex(order)),
+            "e_given_on": clean_list(on_grp.mean().reindex(order)),
+        }
+
+    fig11 = {
+        "cooling": build_curve_dict("cool_gap", "cooling_energy", -30, 40),
+        "heating": build_curve_dict("heat_gap", "heating_energy", -30, 60),
+        "spike_cool": build_spike_dict(
+            "cool_gap", -5.0, 10.0, "delta_cool_sp", "cooling_energy"
+        ),
+        "spike_heat": build_spike_dict(
+            "heat_gap", 0.0, 20.0, "delta_heat_sp", "heating_energy"
+        ),
+    }
+
+    # --- Fig 12: 2D Grid + Predictive Power ---
+    cg_edges = np.arange(-60, 42, 2)
+    hg_edges = np.arange(-30, 62, 2)
+    sub_2d = df[["cool_gap", "heat_gap", "regime"]].dropna()
+    cg_idx = np.digitize(sub_2d["cool_gap"].to_numpy(), cg_edges) - 1
+    hg_idx = np.digitize(sub_2d["heat_gap"].to_numpy(), hg_edges) - 1
+    in_b = (
+        (cg_idx >= 0)
+        & (cg_idx < len(cg_edges) - 1)
+        & (hg_idx >= 0)
+        & (hg_idx < len(hg_edges) - 1)
+    )
+    n_y = len(hg_edges) - 1
+    n_x = len(cg_edges) - 1
+    counts_2d = np.zeros((n_y, n_x, 4), dtype=np.int32)
+    np.add.at(
+        counts_2d,
+        (hg_idx[in_b], cg_idx[in_b], sub_2d["regime"].cat.codes.to_numpy()[in_b]),
+        1,
+    )
+    tot_cell = counts_2d.sum(axis=2)
+    dom_2d = np.argmax(counts_2d[:, :, :3], axis=2)
+    z_rows = []
+    for r in range(n_y):
+        z_rows.append(
+            [int(dom_2d[r, c]) if tot_cell[r, c] >= 20 else None for c in range(n_x)]
+        )
+
+    both_pts = df[df["regime"] == "both_on"][["cool_gap", "heat_gap"]].dropna()
+
+    tr_neg_out = -df["Outdoor_Temperature"].to_numpy()
+    cool_specs = [
+        ("+Outdoor_Temperature", df["Outdoor_Temperature"].to_numpy(), False),
+        ("cool_gap (即時)", df["cool_gap"].to_numpy(), False),
+        ("cool_gap_2h (4步)", df["cool_gap_2h"].to_numpy(), False),
+        ("cool_gap_4h (8步)", df["cool_gap_4h"].to_numpy(), False),
+        ("cool_gap_6h (12步)", df["cool_gap_6h"].to_numpy(), False),
+        ("cool_gap_12h (24步)", df["cool_gap_12h"].to_numpy(), False),
+        ("indoor_cool_gap (僅Train可見)", df["indoor_cool_gap"].to_numpy(), True),
+    ]
+    heat_specs = [
+        ("-Outdoor_Temperature", tr_neg_out, False),
+        ("heat_gap (即時)", df["heat_gap"].to_numpy(), False),
+        ("heat_gap_2h (4步)", df["heat_gap_2h"].to_numpy(), False),
+        ("heat_gap_4h (8步)", df["heat_gap_4h"].to_numpy(), False),
+        ("heat_gap_6h (12步)", df["heat_gap_6h"].to_numpy(), False),
+        ("heat_gap_12h (24步)", df["heat_gap_12h"].to_numpy(), False),
+        ("indoor_heat_gap (僅Train可見)", df["indoor_heat_gap"].to_numpy(), True),
+    ]
+
+    def eval_power(specs, target_col: str) -> dict:
+        yv = df[target_col].to_numpy()
+        yb = (yv > 0).astype(np.int8)
+        on_m = yv > 0
+        feats, tr_only, aucs, sp_all, sp_on = [], [], [], [], []
+        for label, x_arr, is_tr in specs:
+            feats.append(label)
+            tr_only.append(bool(is_tr))
+            aucs.append(round(fast_roc_auc(yb, x_arr), 4))
+            sp_all.append(round(fast_corr(x_arr, yv, "spearman"), 4))
+            sp_on.append(round(fast_corr(x_arr[on_m], yv[on_m], "spearman"), 4))
+        return {
+            "features": feats,
+            "train_only": tr_only,
+            "roc_auc": aucs,
+            "spearman_all": sp_all,
+            "spearman_given_on": sp_on,
+        }
+
+    fig12 = {
+        "grid": {
+            "x_centers": clean_list(cg_edges[:-1] + 1.0),
+            "y_centers": clean_list(hg_edges[:-1] + 1.0),
+            "z": z_rows,
+            "both_x": clean_list(both_pts["cool_gap"]),
+            "both_y": clean_list(both_pts["heat_gap"]),
+        },
+        "power_cool": eval_power(cool_specs, "cooling_energy"),
+        "power_heat": eval_power(heat_specs, "heating_energy"),
+    }
+
+    return {"fig10": fig10, "fig11": fig11, "fig12": fig12}
 
 
 def render_html(payload: dict) -> str:
@@ -549,6 +841,7 @@ def render_html(payload: dict) -> str:
         <a href="#sec-7">7. 跨季偏移、OOD 與時區</a>
         <a href="#sec-8">8. Weighted MAE 建模路線圖</a>
         <a href="#sec-9">9. 重現方式與目前限制</a>
+        <a href="#sec-10">10. 開關狀態、死區與溫差動態</a>
       </nav>
       <div class="meta">
         <div><strong>分析日期：</strong>2026-12-04</div>
@@ -758,9 +1051,71 @@ def render_html(payload: dict) -> str:
         <div class="formula-box">
           ~/myenv/bin/python src/eda.py<br/>
           ~/myenv/bin/python src/eda_plots.py<br/>
+          ~/myenv/bin/python src/eda_hvac_regimes.py<br/>
           ~/myenv/bin/python src/build_eda_html.py
         </div>
         <p style="font-size:14px;color:var(--muted);">目前尚未針對各住戶的建築熱時間常數（室內溫跟隨設定點斜率）及 <code>custom_*</code> 單戶設定點偏移做細分群組統計；下一步建議直接建立對齊 Weighted MAE 的 CV 框架與 LightGBM L1 Baseline。</p>
+      </section>
+
+      <section id="sec-10" class="card">
+        <h2>10. HVAC 開關狀態、Setpoint 死區與溫差動態（圖 10、11、12）</h2>
+        <div class="callout">
+          <strong>物理假設驗證結論：</strong><br/>
+          1. <strong>Deadband 決定是否維持關閉（<code>off</code>），而非冷暖同開主因</strong>：<code>deadband &gt; 10°F</code> 時有 <strong>84.72%</strong> 處於 <code>off</code>，<code>&lt; 0</code> 時降為 <strong>44.45%</strong>；但僅 <strong>212 筆（0.0161%）</strong> 的 <code>both_on</code> 竟有 <strong>99.06%</strong> 發生在 <code>deadband &gt; 0</code>，真正主因是 <strong>95.28%</strong> 剛好落在 Setpoint 切換瞬間，在同一個 30 分鐘視窗內產生冷暖反轉疊加（<code>cool↔heat</code> 佔 54.72%）。<br/>
+          2. <strong>溫差與滑動熱慣性強烈驅動開關與耗能</strong>：<code>cool_gap_4h</code> 將製冷開啟 ROC-AUC 由室外溫的 0.8599 推升至 <strong>0.9068</strong>；即時 <code>heat_gap</code> 製熱 ROC-AUC 達 <strong>0.9521</strong>。固定溫差下調降製冷目標 <code>&lt;= -2°F</code> 可使平均製冷耗能倍增（15.11 vs 7.57），調高製熱目標更使平均製熱耗能放大 <strong>5–6 倍</strong>。
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>狀態 (<code>regime</code>)</th><th>筆數</th><th>佔比</th><th>涵蓋戶數</th><th><code>cooling</code> 均值/中位</th><th><code>heating</code> 均值/中位</th><th><code>fan</code> 均值/中位</th><th><code>deadband</code> 均值/中位</th><th><code>cool_gap</code> 均值</th><th><code>heat_gap</code> 均值</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>off</code>（皆關閉）</td><td>858,539</td><td>65.374%</td><td>200</td><td>0.00 / 0.00</td><td>0.00 / 0.00</td><td>3.62 / 0.00</td><td>9.97 / 9.0</td><td>-12.17</td><td>+2.22</td></tr>
+              <tr><td><code>cool_only</code>（僅冷氣）</td><td>391,944</td><td>29.845%</td><td>178</td><td>16.39 / 14.25</td><td>0.00 / 0.00</td><td>17.31 / 15.75</td><td>6.17 / 5.0</td><td>+4.56</td><td>-10.73</td></tr>
+              <tr><td><code>heat_only</code>（僅暖氣）</td><td>62,569</td><td>4.764%</td><td>132</td><td>0.00 / 0.00</td><td>11.24 / 8.25</td><td>11.46 / 9.00</td><td>6.95 / 6.0</td><td>-33.09</td><td>+26.15</td></tr>
+              <tr><td><code>both_on</code>（冷暖同開）</td><td>212</td><td>0.016%</td><td>23</td><td>9.68 / 7.00</td><td>9.19 / 5.25</td><td>18.37 / 17.50</td><td>4.24 / 5.0</td><td>-7.91</td><td>+3.67</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>10.1 設定死區（Deadband）區間與冷暖同開（<code>both_on</code>）成因（圖 10）</h3>
+        <div class="chart-grid-2">
+          <div id="chart-10-deadband" class="chart-box"></div>
+          <div>
+            <div class="tabs" id="tabs-fig10">
+              <button class="tab-btn active" data-mode="causes">both_on 成因拆解 (n=212)</button>
+              <button class="tab-btn" data-mode="monthly">各月四種狀態比例趨勢</button>
+            </div>
+            <div id="chart-10-right" class="chart-box" style="min-height: 365px;"></div>
+          </div>
+        </div>
+
+        <h3>10.2 溫差（<code>cool_gap</code> / <code>heat_gap</code>）分段曲線與 Setpoint 階躍突波（圖 11）</h3>
+        <div class="tabs" id="tabs-fig11">
+          <button class="tab-btn active" data-kind="cooling">製冷 Cooling vs cool_gap（5°F 分箱）</button>
+          <button class="tab-btn" data-kind="heating">製熱 Heating vs heat_gap（5°F 分箱）</button>
+        </div>
+        <div class="chart-grid-2">
+          <div id="chart-11-prob" class="chart-box"></div>
+          <div id="chart-11-energy" class="chart-box"></div>
+        </div>
+        <div class="chart-grid-2">
+          <div id="chart-11-spike-cool" class="chart-box"></div>
+          <div id="chart-11-spike-heat" class="chart-box"></div>
+        </div>
+
+        <h3>10.3 二維溫差狀態邊界與熱慣性滑動平均預測力（圖 12）</h3>
+        <div class="chart-grid-2">
+          <div id="chart-12-2d" class="chart-box chart-box-tall"></div>
+          <div>
+            <div class="tabs" id="tabs-fig12">
+              <button class="tab-btn active" data-kind="cooling">製冷預測力比較</button>
+              <button class="tab-btn" data-kind="heating">製熱預測力比較</button>
+            </div>
+            <div id="chart-12-power" class="chart-box" style="min-height: 455px;"></div>
+          </div>
+        </div>
       </section>
     </main>
   </div>
@@ -1050,6 +1405,214 @@ def render_html(payload: dict) -> str:
         document.querySelectorAll('#tabs-fig9 .tab-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         renderFig9(Number(btn.dataset.idx));
+      }});
+    }});
+
+    // Fig 10A: Deadband stacked bars
+    const db = D.fig10.deadband;
+    Plotly.newPlot('chart-10-deadband', [
+      {{ x: db.bins, y: db.off_pct, name: '皆關閉 (off)', type: 'bar', marker: {{ color: '#bdc3c7' }}, customdata: db.train_pct, hovertemplate: '%{{x}}<br>off：%{{y:.2f}}%<br>Train 佔比：%{{customdata:.2f}}%<extra></extra>' }},
+      {{ x: db.bins, y: db.cool_only_pct, name: '僅開冷氣 (cool_only)', type: 'bar', marker: {{ color: '#2980b9' }}, hovertemplate: '%{{x}}<br>cool_only：%{{y:.2f}}%<extra></extra>' }},
+      {{ x: db.bins, y: db.heat_only_pct, name: '僅開暖氣 (heat_only)', type: 'bar', marker: {{ color: '#e74c3c' }}, hovertemplate: '%{{x}}<br>heat_only：%{{y:.2f}}%<extra></extra>' }},
+      {{ x: db.bins, y: db.both_on_pct, name: '冷暖同開 (both_on)', type: 'bar', marker: {{ color: '#8e44ad' }}, hovertemplate: '%{{x}}<br>both_on：%{{y:.4f}}%<extra></extra>' }}
+    ], {{
+      ...BASE_LAYOUT,
+      barmode: 'stack',
+      title: '圖 10A：Deadband 區間與四種開關狀態比例',
+      xaxis: {{ title: 'deadband = CoolSetpoint - HeatSetpoint (°F)' }},
+      yaxis: {{ title: '狀態佔比 (%)', range: [0, 105] }},
+      annotations: db.bins.map((b, i) => ({{
+        x: b, y: 101.5, text: `同開 ${{db.both_on_pct[i].toFixed(2)}}%`, showarrow: false, font: {{ size: 10, color: db.both_on_pct[i] >= 0.03 ? '#6c3483' : '#475569' }}
+      }})),
+      legend: {{ orientation: 'h', y: 1.13 }}
+    }}, PLOTLY_CFG);
+
+    // Fig 10B: Right switcher (both_on causes vs monthly regimes)
+    function renderFig10Right(mode) {{
+      if (mode === 'causes') {{
+        const bo = D.fig10.both_on;
+        const revL = [...bo.labels].reverse();
+        const revP = [...bo.pcts].reverse();
+        const revC = [...bo.counts].reverse();
+        const colors = ['#34495e', '#16a085', '#f39c12', '#e67e22', '#d2b4de', '#a569bd', '#8e44ad'];
+        Plotly.newPlot('chart-10-right', [{{
+          type: 'bar',
+          orientation: 'h',
+          y: revL,
+          x: revP,
+          marker: {{ color: colors }},
+          text: revP.map(p => `${{p.toFixed(1)}}%`),
+          textposition: 'outside',
+          customdata: revC,
+          hovertemplate: '%{{y}}<br>佔比：%{{x:.2f}}%<br>筆數：%{{customdata:,}}<extra></extra>'
+        }}], {{
+          ...BASE_LAYOUT,
+          margin: {{ l: 195, r: 45, t: 48, b: 48 }},
+          title: `圖 10B：冷暖同開 (both_on, n=${{bo.total}}) 特徵與轉場拆解`,
+          xaxis: {{ title: '在 both_on 樣本中的比例 (%)', range: [0, 114] }}
+        }}, PLOTLY_CFG);
+      }} else {{
+        const m = D.fig10.monthly;
+        Plotly.newPlot('chart-10-right', [
+          {{ x: m.months, y: m.off_pct, name: 'off', type: 'bar', marker: {{ color: '#bdc3c7' }} }},
+          {{ x: m.months, y: m.cool_only_pct, name: 'cool_only', type: 'bar', marker: {{ color: '#2980b9' }} }},
+          {{ x: m.months, y: m.heat_only_pct, name: 'heat_only', type: 'bar', marker: {{ color: '#e74c3c' }} }},
+          {{ x: m.months, y: m.both_on_pct, name: 'both_on', type: 'bar', marker: {{ color: '#8e44ad' }} }}
+        ], {{
+          ...BASE_LAYOUT,
+          barmode: 'stack',
+          title: '圖 10B：各月份 HVAC 四種開關狀態比例變化',
+          xaxis: {{ title: '訓練期月份（2017 年 1–9 月）' }},
+          yaxis: {{ title: '狀態佔比 (%)', range: [0, 105] }},
+          legend: {{ orientation: 'h', y: 1.13 }}
+        }}, PLOTLY_CFG);
+      }}
+    }}
+    renderFig10Right('causes');
+    document.querySelectorAll('#tabs-fig10 .tab-btn').forEach(btn => {{
+      btn.addEventListener('click', () => {{
+        document.querySelectorAll('#tabs-fig10 .tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderFig10Right(btn.dataset.mode);
+      }});
+    }});
+
+    // Fig 11: Temp-gap binned curves (Cooling / Heating tab)
+    function renderFig11(kind) {{
+      const isCool = kind === 'cooling';
+      const c = D.fig11[kind];
+      const mainCol = isCool ? '#2980b9' : '#e74c3c';
+      const darkCol = isCool ? '#1b4f72' : '#78281f';
+      const gapName = isCool ? 'cool_gap = Outdoor - CoolSetpoint (°F)' : 'heat_gap = HeatSetpoint - Outdoor (°F)';
+      const titlePrefix = isCool ? '製冷 (Cooling)' : '製熱 (Heating)';
+
+      Plotly.newPlot('chart-11-prob', [
+        {{ x: c.mid_x, y: c.n.map(v => v / 1000.0), name: '樣本數 (千筆, 右軸)', type: 'bar', yaxis: 'y2', marker: {{ color: 'rgba(189,195,199,0.42)' }}, customdata: c.labels, hovertemplate: '區間 %{{customdata}}<br>樣本數：%{{y:.1f}} 千筆<extra></extra>' }},
+        {{ x: c.mid_x, y: c.p_on_pct, name: '開啟率 P(耗能 > 0)', mode: 'lines+markers', line: {{ color: mainCol, width: 2.5 }}, customdata: c.labels, hovertemplate: '區間 %{{customdata}}<br>開啟率：%{{y:.2f}}%<extra></extra>' }},
+        {{ x: c.mid_x, y: c.p_sat30_pct, name: '高負載飽和率 P(≥ 30)', mode: 'lines+markers', line: {{ color: darkCol, width: 2.0, dash: 'dash' }}, customdata: c.labels, hovertemplate: '區間 %{{customdata}}<br>P(≥30)：%{{y:.2f}}%<extra></extra>' }}
+      ], {{
+        ...BASE_LAYOUT,
+        title: `圖 11A：${{titlePrefix}} 溫差 vs 開啟率與飽和率`,
+        xaxis: {{ title: gapName }},
+        yaxis: {{ title: '機率 (%)', range: [-3, 105] }},
+        yaxis2: {{ title: '樣本數（千筆）', overlaying: 'y', side: 'right', showgrid: false }},
+        shapes: [{{ type: 'line', x0: 0, x1: 0, y0: 0, y1: 1, yref: 'paper', line: {{ color: '#34495e', dash: 'dot', width: 1.4 }} }}],
+        legend: {{ orientation: 'h', y: 1.15 }}
+      }}, PLOTLY_CFG);
+
+      Plotly.newPlot('chart-11-energy', [
+        {{ x: c.mid_x, y: c.e_energy, name: '整體平均 E[energy]', mode: 'lines+markers', line: {{ color: mainCol, width: 2.5 }}, customdata: c.labels, hovertemplate: '區間 %{{customdata}}<br>整體均值：%{{y:.3f}}<extra></extra>' }},
+        {{ x: c.mid_x, y: c.e_given_on, name: '開啟後平均 E[energy | >0]', mode: 'lines+markers', line: {{ color: '#f39c12', width: 2.3 }}, customdata: c.labels, hovertemplate: '區間 %{{customdata}}<br>開啟均值：%{{y:.3f}}<extra></extra>' }},
+        {{ x: c.mid_x, y: c.med_given_on, name: '開啟後中位 med[energy | >0]', mode: 'lines+markers', line: {{ color: '#7d3c98', width: 1.8, dash: 'dot' }}, customdata: c.labels, hovertemplate: '區間 %{{customdata}}<br>開啟中位：%{{y:.3f}}<extra></extra>' }}
+      ], {{
+        ...BASE_LAYOUT,
+        title: `圖 11B：${{titlePrefix}} 溫差 vs 期望耗能與開啟強度`,
+        xaxis: {{ title: gapName }},
+        yaxis: {{ title: '耗能（原始單位）' }},
+        shapes: [{{ type: 'line', x0: 0, x1: 0, y0: 0, y1: 1, yref: 'paper', line: {{ color: '#34495e', dash: 'dot', width: 1.4 }} }}],
+        legend: {{ orientation: 'h', y: 1.15 }}
+      }}, PLOTLY_CFG);
+    }}
+    renderFig11('cooling');
+    document.querySelectorAll('#tabs-fig11 .tab-btn').forEach(btn => {{
+      btn.addEventListener('click', () => {{
+        document.querySelectorAll('#tabs-fig11 .tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderFig11(btn.dataset.kind);
+      }});
+    }});
+
+    // Fig 11C & 11D: Recovery Spikes
+    function renderSpike(divId, s, title, xTitle, barColor) {{
+      Plotly.newPlot(divId, [
+        {{ x: s.labels, y: s.e_energy, name: '整體平均 E[energy]', type: 'bar', marker: {{ color: barColor }}, customdata: s.n, hovertemplate: '變動 %{{x}}<br>整體平均：%{{y:.3f}}<br>樣本數：%{{customdata:,}}<extra></extra>' }},
+        {{ x: s.labels, y: s.p_on_pct, name: '開啟率 P(>0, % 右軸)', type: 'scatter', mode: 'lines+markers', yaxis: 'y2', line: {{ color: '#1e293b', width: 2.3 }}, hovertemplate: '變動 %{{x}}<br>開啟率：%{{y:.2f}}%<extra></extra>' }}
+      ], {{
+        ...BASE_LAYOUT,
+        title: title,
+        xaxis: {{ title: xTitle }},
+        yaxis: {{ title: '整體平均耗能' }},
+        yaxis2: {{ title: '開啟率 (%)', overlaying: 'y', side: 'right', showgrid: false, range: [0, 95] }},
+        legend: {{ orientation: 'h', y: 1.14 }}
+      }}, PLOTLY_CFG);
+    }}
+    renderSpike('chart-11-spike-cool', D.fig11.spike_cool, '圖 11C：固定 cool_gap∈[-5,10]｜調降製冷目標顯著拉高耗能', 'delta_cool_sp (°F)', '#2980b9');
+    renderSpike('chart-11-spike-heat', D.fig11.spike_heat, '圖 11D：固定 heat_gap∈[0,20]｜調升製熱目標放大 5–6 倍耗能', 'delta_heat_sp (°F)', '#e74c3c');
+
+    // Fig 12A: 2D (cool_gap, heat_gap) heatmap + both_on scatter
+    const g2d = D.fig12.grid;
+    Plotly.newPlot('chart-12-2d', [
+      {{
+        type: 'heatmap',
+        x: g2d.x_centers,
+        y: g2d.y_centers,
+        z: g2d.z,
+        zmin: 0,
+        zmax: 2,
+        colorscale: [[0.0, '#d5dbdb'], [0.33, '#d5dbdb'], [0.34, '#3498db'], [0.66, '#3498db'], [0.67, '#e74c3c'], [1.0, '#e74c3c']],
+        showscale: false,
+        hoverongaps: false,
+        hovertemplate: 'cool_gap≈%{{x}}°F<br>heat_gap≈%{{y}}°F<br>主導狀態代碼：%{{z}} (0=off, 1=cool, 2=heat)<extra></extra>'
+      }},
+      {{
+        type: 'scattergl',
+        mode: 'markers',
+        x: g2d.both_x,
+        y: g2d.both_y,
+        name: 'both_on (n=212)',
+        marker: {{ color: '#6c3483', size: 5.5, opacity: 0.72, line: {{ color: '#ffffff', width: 0.5 }} }},
+        hovertemplate: 'both_on<br>cool_gap=%{{x:.2f}}°F<br>heat_gap=%{{y:.2f}}°F<extra></extra>'
+      }},
+      {{
+        type: 'scatter',
+        mode: 'lines',
+        x: [-60, 30],
+        y: [60, -30],
+        name: 'deadband = 0 (heat_gap = -cool_gap)',
+        line: {{ color: '#4a235a', dash: 'dashdot', width: 2 }}
+      }}
+    ], {{
+      ...BASE_LAYOUT,
+      title: '圖 12A：(cool_gap, heat_gap) 主導狀態熱圖（灰=off, 藍=cool, 紅=heat）',
+      xaxis: {{ title: 'cool_gap = Outdoor - CoolSetpoint (°F)', range: [-60, 38] }},
+      yaxis: {{ title: 'heat_gap = HeatSetpoint - Outdoor (°F)', range: [-30, 60] }},
+      shapes: [
+        {{ type: 'line', x0: 0, x1: 0, y0: -30, y1: 60, line: {{ color: '#1f618d', dash: 'dash', width: 1.2 }} }},
+        {{ type: 'line', x0: -60, x1: 38, y0: 0, y1: 0, line: {{ color: '#922b21', dash: 'dash', width: 1.2 }} }}
+      ],
+      legend: {{ x: 0.02, y: 0.02, bgcolor: 'rgba(255,255,255,0.88)' }}
+    }}, PLOTLY_CFG);
+
+    // Fig 12B: Feature predictive power comparison
+    function renderFig12Power(kind) {{
+      const p = kind === 'cooling' ? D.fig12.power_cool : D.fig12.power_heat;
+      const revF = [...p.features].reverse();
+      const revAuc = [...p.roc_auc].reverse();
+      const revSpAll = [...p.spearman_all].reverse();
+      const revSpOn = [...p.spearman_given_on].reverse();
+      const c1 = kind === 'cooling' ? '#2980b9' : '#e74c3c';
+      const c2 = kind === 'cooling' ? '#7fb3d5' : '#f1948a';
+      const title = kind === 'cooling' ? '圖 12B：製冷預測力比較（4h 滑動溫差 ROC-AUC 最高）' : '圖 12B：製熱預測力比較（即時 heat_gap ROC-AUC 最高）';
+
+      Plotly.newPlot('chart-12-power', [
+        {{ type: 'bar', orientation: 'h', y: revF, x: revAuc, name: '開啟分類 ROC-AUC', marker: {{ color: c1 }}, text: revAuc.map(v => v.toFixed(3)), textposition: 'outside' }},
+        {{ type: 'bar', orientation: 'h', y: revF, x: revSpAll, name: '全樣本 Spearman', marker: {{ color: c2 }}, text: revSpAll.map(v => v.toFixed(3)), textposition: 'outside' }},
+        {{ type: 'bar', orientation: 'h', y: revF, x: revSpOn, name: '開啟後條件 Spearman', marker: {{ color: '#8e44ad' }}, text: revSpOn.map(v => v.toFixed(3)), textposition: 'outside' }}
+      ], {{
+        ...BASE_LAYOUT,
+        barmode: 'group',
+        margin: {{ l: 175, r: 45, t: 62, b: 48 }},
+        title: title,
+        xaxis: {{ title: '指標數值（越高越強）', range: [0, 1.12] }},
+        legend: {{ orientation: 'h', y: 1.12 }}
+      }}, PLOTLY_CFG);
+    }}
+    renderFig12Power('cooling');
+    document.querySelectorAll('#tabs-fig12 .tab-btn').forEach(btn => {{
+      btn.addEventListener('click', () => {{
+        document.querySelectorAll('#tabs-fig12 .tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderFig12Power(btn.dataset.kind);
       }});
     }});
   </script>
