@@ -9,7 +9,8 @@
   - `submissions/lightgbm_v3_q4_doy_reg_region_load_5fold_taes.csv`（`70,855,233 bytes`）— **View A 最佳 (`1.56116`)**
   - `submissions/lightgbm_v2_nodoy_reg_region_load_5fold_taes.csv`（`71,041,983 bytes`）— View A 次佳 (`1.57458`)，去 `dayofyear`
   - `submissions/lightgbm_v3_clim_q4_nodoy_reg_region_load_5fold_taes.csv`（`71,814,346 bytes`）— 完整 FE v3 去 `dayofyear` (`1.57596`)
-  - `submissions/lightgbm_v2_base_reg_region_load_5fold_taes.csv`（`70,811,936 bytes`）— **View C 最佳 (`1.75809`)**
+  - `submissions/lightgbm_v2_base_reg_region_load_5fold_taes.csv`（`70,811,936 bytes`）— View C 次佳 (`1.75809`)
+  - `submissions/lightgbm_v3_clim_q4_doy_reg_region_load_5fold_taes.csv`（`71,076,626 bytes`）— **View C 最佳 (`1.75589`)**，View A `1.59053`
   - `submissions/lightgbm_v3_q4_nodoy_reg_region_load_5fold_taes.csv`（`71,853,391 bytes`）
   - `submissions/lightgbm_v2_nodoy_unreg_region_load_5fold_taes.csv`（`70,474,550 bytes`）
 
@@ -106,6 +107,7 @@ OMP_NUM_THREADS=36 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/python src
 | `v2_nodoy_unreg`（`ws2`） | 62 | `F / F / comb / F / col1.0` | 1.59925 | 0.90277 | 0.57118 | 2.35262 | 3.26691 | 0.17438 | 1.83522 | 449.98 |
 | `v2_nodoy_reg`（`ws3`） | 62 | `F / F / comb / F / col0.8,sub0.8` | 1.57458 | 0.90616 | 0.57124 | 2.39086 | **3.09851** | 0.15357 | 1.77832 | 489.33 |
 | **`v3_q4_doy_reg`（`ws4`）** | 63 | `T / F / q4 / T / col0.8,sub0.8` | **1.56116** | **0.89002** | **0.56061** | 2.35984 | 3.10529 | 0.15327 | 1.76837 | 501.78 |
+| `v3_clim_q4_doy_reg`（`ws2` 補跑） | 66 | `T / T / q4 / T / col0.8,sub0.8` | 1.59053 | 0.91623 | 0.57062 | 2.35400 | 3.19555 | 0.16457 | **1.75589** | 431.81 |
 | `v3_q4_nodoy_reg`（`ws5`） | 62 | `T / F / q4 / F / col0.8,sub0.8` | 1.58741 | 0.89443 | 0.57695 | 2.40331 | 3.16792 | 0.15435 | 1.79426 | 468.55 |
 | `v3_clim_q4_nodoy_reg`（`ws6`） | 65 | `T / T / q4 / F / col0.8,sub0.8` | 1.57596 | 0.91339 | 0.56462 | 2.37558 | 3.11280 | **0.14998** | 1.78607 | 477.29 |
 
@@ -120,6 +122,7 @@ OMP_NUM_THREADS=36 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/python src
 | `v2_nodoy_unreg` | `939.6` (`524–1397`) | `436.4` (`59–849`) | `154.0` (`110–211`) | `0.994 / 3.137 / 0.087 / 3.965` | `69.995 / 0.880 / 1.233 / 4.879` | `0.493 / 0.066 / 0.136 / 0.328` |
 | `v2_nodoy_reg` | `858.2` (`686–1065`) | `343.8` (`71–711`) | `461.2` (`115–1066`) | `1.002 / 3.132 / 0.088 / 3.668` | `70.018 / 0.852 / 1.402 / 4.946` | `0.521 / 0.125 / 0.297 / 0.601` |
 | **`v3_q4_doy_reg`** | `1000.6` (`581–1354`) | `357.0` (`99–679`) | `479.4` (`115–978`) | `0.962 / 3.157 / 0.087 / 3.674` | `70.333 / 0.865 / 1.394 / 4.989` | `0.212 / 0.134 / 0.289 / 0.526` |
+| `v3_clim_q4_doy_reg` | `852.0` (`349–1216`) | `355.8` (`94–654`) | `213.2` (`100–426`) | `0.961 / 3.137 / 0.087 / 3.632` | `70.341 / 0.876 / 1.346 / 4.873` | `0.221 / 0.120 / 0.247 / 0.469` |
 | `v3_q4_nodoy_reg` | `985.8` (`717–1418`) | `408.2` (`131–699`) | `321.2` (`119–1062`) | `1.002 / 3.154 / 0.087 / 3.726` | `70.000 / 0.849 / 1.454 / 4.885` | `0.522 / 0.128 / 0.335 / 0.585` |
 | `v3_clim_q4_nodoy_reg` | `853.4` (`508–1276`) | `445.8` (`95–716`) | `414.6` (`72–1019`) | `1.002 / 3.126 / 0.087 / 3.714` | `70.030 / 0.846 / 1.443 / 4.841` | `0.515 / 0.123 / 0.318 / 0.603` |
 
@@ -134,5 +137,6 @@ OMP_NUM_THREADS=36 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/python src
 3. **移除 `dayofyear` 與氣候空間的特徵互動**：
    - 單看未正則化時移除 `dayofyear` 會傷到 View A（`1.57775 -> 1.59925`），但加上正則化後，`v2_nodoy_reg`（`1.57458`）反而優於 `v2_base_reg`（`1.58325`），主因不再依賴單調日期界線，讓 Test Q4 預測室溫均值下調約 `-0.33°F`（`70.33 -> 70.00–70.03°F`）。
    - 在去 `dayofyear` 設定下加入氣候空間特徵（`v3_clim_q4_nodoy_reg` vs `v3_q4_nodoy_reg`），可同時改善 View A（`1.58741 -> 1.57596`，`-0.01145`，折間標準差降至全場最低 `0.14998`）與 View C（`1.79426 -> 1.78607`）。
+   - 反之在保留 `dayofyear` 與 `q4_hh_prof` 的情況下再疊加氣候空間（`v3_clim_q4_doy_reg`，66 特徵），View C 雖進一步降至全場最低 **`1.75589`**（略勝 `v2_base_reg` 之 `1.75809`），但 View A 卻從 `1.56116` 回升至 **`1.59053`**（`indoor` `0.89002 -> 0.91623`、`fan` `3.10529 -> 3.19555`；與 `v3_q4_doy_reg` 逐列 MAD：`indoor=0.13957, cool=0.09047, heat=0.17418, fan=0.42181`）。主因是 `v3_q4_doy_reg` 已含 `hh_q4_outdoor_mean`（與 `mds_1` 相關 `> 0.99`）、`hh_peak_utc_hour` 與 `household_id`，在 `colsample_bytree=0.8` 下重複加入住戶氣候代理變數會稀釋跨戶泛化分裂品質；因此 View A 主線仍以 **`v3_q4_doy_reg`（`1.56116`）** 明顯最優。
 4. **限制與待補驗證**：
-   - 本輪尚未執行 `v3_clim_q4_doy_reg`（把 `region_id + 2D MDS` 疊回最佳的 `v3_q4_doy_reg`）與未正則化直接對照 `q4_hhprof`；且由於時間進入 Test Q4（`dayofyear` 超出訓練上界 `273`），`doy=True` vs `doy=False` 哪個對 11–12 月更有利，建議以 `v3_q4_doy_reg`（CV `1.56116`）與 `v2_nodoy_reg`（`1.57458`）／`v3_clim_q4_nodoy_reg`（`1.57596`）實測 LB 交叉確認。
+   - 本輪尚未執行未正則化直接對照 `q4_hhprof`；且由於時間進入 Test Q4（`dayofyear` 超出訓練上界 `273`），`doy=True` vs `doy=False` 哪個對 11–12 月更有利，建議以 `v3_q4_doy_reg`（CV `1.56116`）與 `v2_nodoy_reg`（`1.57458`）／`v3_clim_q4_nodoy_reg`（`1.57596`）實測 LB 交叉確認。
