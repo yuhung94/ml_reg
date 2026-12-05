@@ -1,11 +1,13 @@
 # 後續優化路線圖（Future Plan）
 
-- **制定日期**：2026-12-05（最近更新：2026-12-05）
+- **制定日期**：2026-12-05（最近更新：2026-12-06）
 - **目前最佳成績**：
   - 鎖定基準（`master`）：P0 `v2_nodoy_reg` View A `1.57458` / View C `1.77832`（實測 **LB `1.84887`**）；P1 `p1_calib_core_col07` View A `1.50558` / View C `1.77204`。
   - **實驗分支 `exp/hvac-dag-p2` 最新推進**：
     - Stage 1 路由 `routed_core_col08`：View A **`1.55729`** / View C **`1.77140`**
-    - Stage 2A/2B (`s2_champion_oof.npz`，沿用 P1 `fan` 對照)：View A **`1.43421`** / View C **`1.69976`**（`in 0.87358 / 0.97981` [Kalman `0.94918`], `cool 0.43489 / 2.79005`, `heat 2.09546 / 0.08486`），正進入 **Stage 3 (`fan_energy`)**。
+    - Stage 2A/2B (`s2_champion_oof.npz`)：View A **`1.43421`** / View C **`1.69976`**
+    - **Stage 3 All-4 Champion Direct**：View A **`1.35608`** / View C **`1.65907`**（+Kalman **`1.64682`**）— 已實測 **Kaggle Public LB `1.68806`**（較 `1.84887` 暴降 **`-0.16081`**）
+    - **P2.5 Episode / Cycle-Reset Champion**：View A **`1.32790`** / View C Direct **`1.64680`** / View C + Kalman(`λ=0.25`) **`1.63682`**（四目標全數雙視角淨勝，已驗證匯出 Direct 與 Kalman 兩版待測 LB）。
   - **Kaggle Leaderboard 推進軌跡**：
     1. `lightgbm_baseline.csv`（11 特徵、9 月驗證）：**`2.15367`**
     2. `lightgbm_hvac_all.csv`（18 特徵、全量 300 樹）：**`2.11229`**（`-0.04138`）
@@ -14,8 +16,9 @@
     5. `lightgbm_all_v2_viewA_5fold_taes.csv`（63 特徵、View A 5-Fold Target-Aware ES）：**`1.93369`**（`-0.16951`）
     6. `lightgbm_all_v2_region_load_5fold_taes.csv`（P0 氣候區+負載分層 5-Fold CV）：**`1.91667`**（`-0.01702`）
     7. `lightgbm_v3_q4_doy_reg_region_load_5fold_taes.csv`（P0 FE v3 補缺+Q4畫像+正則化，含 `doy`）：**`1.90012`**（`-0.01655`）
-    8. `lightgbm_v2_nodoy_reg_region_load_5fold_taes.csv`（P0 去 `dayofyear` + `col0.8/sub0.8`）：**`1.84887`**（**`-0.05125`**，累計 **`-0.30480`**）
-    9. `lightgbm_v3_clim_q4_nodoy_reg_region_load_5fold_taes.csv`（P0 完整 FE v3 去 `doy`）：**`1.84985`**（留作 P3 多樣性候選）
+    8. `lightgbm_v2_nodoy_reg_region_load_5fold_taes.csv`（P0 去 `dayofyear` + `col0.8/sub0.8`）：**`1.84887`**（**`-0.05125`**）
+    9. `lightgbm_v3_clim_q4_nodoy_reg_region_load_5fold_taes.csv`（P0 完整 FE v3 去 `doy`）：**`1.84985`**（留作 P4 多樣性候選）
+    10. **`lightgbm_dag_p2_stage3_champion_direct.csv`**（Stage 3 DAG-A + P2 Huber `linear_tree` + 無 ID 暖氣閘門 + 風扇物理殘差雙峰 `0.25m`）：**`1.68806`**（**`-0.16081`**，累計 **`-0.46561`**）
 
 ---
 
@@ -62,46 +65,42 @@
 
 ---
 
-### 💡 P2.5｜週期重置型軌跡建模（Episode / Cycle-Reset Trajectory Rollout）
+### ✅ P2.5｜週期重置型軌跡建模（Episode / Cycle-Reset Trajectory Rollout — 已完成，View A `1.32790` / View C Kalman `1.63682`）
 
-- **核心物理直覺（解決全月 AR 累積漂移與尖峰／穩態切換問題）**：
-  - 全月無重置的開環自迴歸（30-day AR Rollout）在先前實驗證明會隨天數產生偏差累積漂移（View C `1.246°F` 劣於 Direct `0.997°F`）。
-  - 然而真實居家的冷暖氣運轉是以 **離散的日內運轉週期（Active Episodes）** 為單位：例如下班返家後 `16:00–24:00` 的集中降溫週期（Pulldown + 維持），或清晨 `05:00–09:00` Smart Recovery 預熱週期，或兩次設定點切換／啟停事件之間的連續運轉段。
-  - 若把時間尺度切換為 **「單一運轉週期 (Episode)」**，就能在每個週期起點 `t_0` **Reset（歸零／重置）狀態錨點** 並以 **短步數軌跡遞迴（4–16 步 = 2–8 小時）** 推進——例如 `17:00` 直接吃到 `16:30` 的更新室溫 `hat_T(t-1)` 與冷暖氣負載 `(hat_cool(t-1), hat_heat(t-1))`，明確區分初期滿載全開（`30 min` 搶溫階段）與達成設定點後的間歇維持循環（`10–15 min` 循環階段），同時徹底避免跨日誤差累積漂移！
-- **無洩漏週期切分與特徵設計**：
-  1. **嚴格無洩漏邊界與重置規則（僅依賴外生排程與 Stage 1 激活訊號）**：
-     - 於同一 `household_id` 連續 `30` 分鐘區段內，當發生以下任一事件即切分新 Episode（重置錨點 `t_0`）：
-       - `Schedule` 類別切換，或 `Indoor_CoolSetpoint` / `Indoor_HeatSetpoint` 發生階躍變化；
-       - Stage 1 對稱激活機率（`s1_p_cool_on` 或 `s1_p_heat_nohh`）在連續 `>= 2` 步靜默（`< 0.10`）後重新跨過啟動門檻（`>= 0.20`）。
-     - 於週期起點 `t_0` 將基準室溫狀態錨定並重置為 Direct Stage 2B（或 Kalman 狀態），確保誤差完全不跨週期累積。
-  2. **週期相對軌跡特徵與耦合短步數滾動（2–8h）**：
-     - 建構週期內累積／相對特徵：`steps_since_ep_start`（距本次開機步數）、`ep_active_flag`、`cum_hat_cool_in_ep` / `cum_hat_heat_in_ep`（週期內累積製冷／製熱量，度量建物蓄冷／蓄熱與離設定點距離衰減）、`target_pulldown_remaining = hat_T(t-1) - CoolSetpoint`、`target_warmup_remaining = HeatSetpoint - hat_T(t-1)`。
-     - 測試雙層實作：(a) 將週期軌跡特徵注入 **GBDT / CatBoost / XGBoost**；(b) 在每個 Episode 視窗內做短步長耦合 `(T_in, cool, heat)` 自迴歸滾動或 **1D-CNN / GRU 序列週期模型**。
-  3. **雙視角驗證門檻**：所有週期特徵與短程 Episode Rollout 必須同時通過 `region_load_viewA` 與 `sep_forward` 雙視角門檻（相較 Stage 2/3 Champion 雙雙淨勝），方納入 **P3 跨家族融合**。
+- [x] **核心直覺與無洩漏實作**（[P2.5 實驗紀錄](experiments/2026-12-06-p25-episode-cycle-reset-trajectory.md)、[src/p25_episode_trajectory.py](../src/p25_episode_trajectory.py)）：
+  - **為何採 Episode 尺度**：先前全月無重置 AR Rollout 曾於 View C 累積漂移（`1.246°F`），而真實 HVAC 運轉屬離散開關週期（Pulldown / 維持 / 預熱）。於 `Schedule`／設定點切換與主動開機起點重置狀態錨點、並在單輪週期內做短程閉環耦合遞迴（上限 32 步 = 16h），同時吃到前步動態、又徹底避免跨期累積漂移。
+  - **Layer 1（35 個無洩漏週期特徵 `E1–E4`）**：排程/設定點跳變時鐘與累計外溫負荷 (`E1`)、Stage 1 遲滯製冷週期與負荷債 (`E2`)、對稱無 ID 機率 `s1_p_heat_nohh` 驅動製熱週期 (`E3`)、未開機滑行散熱漂移與前輪漂移傳承 (`E4`)。單用 Layer 1 即將 View A `p25_in_ep_dr_med` 降至 `0.84429`，雙視角上游推進至 `in 0.84494 / 0.96232`, `cool 0.43480 / 2.78324`, `heat 2.08342 / 0.08460`。
+  - **Layer 2（封閉迴路 32 步耦合滾動）**：實證 `hard_ep_reset`（僅於主動週期內耦合 `(T, C, H, F)`、滑行段交還 Direct）完勝跨滑行連續滾動 `float_cont_ep_reset`（保護暖季 View C 不漂移），大幅砍低開機起點 `step0` 室溫（`0.9075 → 0.8254°F`）與 `step1_3`（`0.7282 → 0.6216°F`）誤差；**四目標全數同時雙視角淨勝 Stage 3 Champion**（View A **`1.32790 [-0.02818]`** / View C Direct **`1.64680 [-0.01227]`** / View C + Kalman **`1.63682 [-0.01000]`**），且 Audit B `30–50°F` 暖氣對稱性收斂改善至 `-42.00%`；已驗證匯出 `Direct` 與 `Kalman` 兩版提交檔。
 
 ---
 
-### P3｜跨家族多樣性融合與後處理驗證
+## P2.5 後續優化路線圖（已依使用者指示將跨家族 Ensemble 移至 Pseudo-Label 之後）
 
-- **檢查環境並納入異質模型**（依 [研究調查](research/2026-12-04-hvac-methods.md) 建議順序）：
-  - **CatBoost**（`MAE` 損失，對類別特徵 `household_id` / `Schedule` 與高基數交互往往更穩）。
-  - **XGBoost**（`reg:absoluteerror`）。
-  - 連同優化後的 **LightGBM** 與 **P2 時序神經網路（GRU / 1D-CNN）**，在一致的 5-Fold OOF 上做非負加權融合（建議用 L1 最小化求最佳目標別權重）。
-- **後處理消融（僅於 CV 驗證有效才套用）**：
-  - 強制非負 `clip(lower=0)` 與物理上界截斷驗證（`fan <= 30`、`cool/heat <= 60`）。
-  - 針對耗能目標極小值歸零門檻（soft/hard zero-thresholding，例如 `< τ` 歸 `0`）逐目標掃描對 MAE 的實際改善。
+### P3（移至 Ensemble 之前）｜134 戶冷季對稱性補齊＋Curriculum Pseudo-Labeling（半監督自訓）
+
+- **為何排在 P2.5 後、壓軸 Ensemble 前**：讓未見過 Q1 冬季的 `134` 戶先在單一強底座上學到物理一致的 Q4 低溫響應，再交由壓軸 **P4 多家族異質模型（CatBoost / XGBoost / 時序 NN）**於同一個強化資料池上全面重新訓練並融合，使壓軸 Ensemble 一次吃滿偽標籤與全部工程特徵的最後紅利。
+- **冷季對稱性先置補強（Pseudo-Label 前清理殘餘 `-42%` 偏差）**：
+  - 系統對比 **無 `household_id` 與「Q2–Q3 對稱化設定點／氣候鄰居特徵」** 在 P2.5 暖氣／風扇底座的 Audit B 收斂效果，確保進入偽標籤的 Teacher 本身已將 134 戶冷季低估降至最低。
+- **Teacher 委員會與防確認偏誤（Anti-Confirmation-Bias）無洩漏把關機制**：
+  1. **內部多樣性 LightGBM 委員會算不確定度**：結合多種結構差異之 LightGBM 模型（標準 L1 + Huber `linear_tree` + 密度比加權 `dr_med` + Episode Closed-Loop Rollout + Kalman Anchor）對 Test Q4 產出預測均值 `ŷ_Q4` 與預測標準差 `std_Q4`（度量對 134 戶在低溫段的不確定度）。
+  2. **本地強制無洩漏模擬驗證（硬性過關門檻）**：在 View A 每一折中，刻意將該折驗證的約 `13` 戶 Q1 資料視為「無標籤冬季資料」，僅用該折訓練集訓練 Teacher 產生該 13 戶之 Q1 偽標籤、再訓練 Student；**只有同時滿足：(a) 該折 13 戶真實 Q1 MAE 確實勝過 Teacher 本身（證實無確認偏誤放大）、(b) View C 9 月不退步、(c) Audit B `30–50°F` 偏差持續改善**，才正式將 Test Q4 偽標籤納入定案資料池。
+  3. **安全備案（Fallback Policy）**：由於目前僅有單一 LightGBM 家族，若 View A 遮蔽驗證顯示單家族偽標籤仍有確認偏誤（無法打敗 Teacher），立即啟動備案：**暫緩納入偽標籤，先進 CatBoost / XGBoost 補齊跨家族異質投票生成多家族偽標籤，再完成 P3 與壓軸 P4**。
+- **課程學習（Two-Stage Curriculum + Noisy Student 正則化）**：
+  - **Stage 3-A（高信心冷季建立期）**：優先納入 `std_Q4` 最低之高信心子集（搭配 `sample_weight ∈ [0.2, 0.35]`）對齊 134 戶 Q4 溫區響應；
+  - **Stage 3-B（全量不確定度反比＋強正則化 Student）**：依 `1 / (1 + α·std)` 反比加權並加強 Noisy Student 隨機擾動（`colsample_bytree=0.7`, `subsample=0.8`）。
 
 ---
 
-### P4｜收尾階段：跨家族 Teacher-Student / Curriculum Pseudo-Labeling
+### P4（壓軸最終階段）｜跨家族異質模型、Episode 序列神經網路與終極 Ensemble＋後處理
 
-- **執行時機鎖定（Anti-Confirmation-Bias 原則）**：
-  - **嚴格限制於 `Stage 3 (fan_energy)` ＋ `P2.5 (週期重置軌跡)` ＋ `P3 (跨家族異質融合: LightGBM + CatBoost + XGBoost + PyTorch 1D-CNN/GRU)` 全部完成之後才可啟動**！
-  - **為何絕對不可在單一 GBDT 或 Stage 3 完成前過早使用 Pseudo-Label**：目前單一樹族模型在 Audit B（Test Q4 `30–50°F`）對 134 戶無 Q1 冬季戶仍存在約 `-43.7%` 暖氣系統性低估；若用尚未經過 CatBoost／XGBoost／時序 NN 互補、且尚未修正物理與週期偏差的單模型去生成偽標籤再自訓，只會放大確認偏誤（Confirmation Bias）並鎖死錯誤冬季基線。
-  - 等到 **P3 跨家族 Ensemble** 完成時，四種異質模型在 Test Q4（尤其 134 戶缺冬季區域）預測分歧度 `std` 才具備真實的不確定度校準意義，能驅動「先易後難」課程學習（Curriculum）。
-- **本地無洩漏驗證機制**：
-  - 在 View A 每一折中，把該折驗證的約 13 戶 Q1 視為「無標籤資料」，僅以該折訓練集訓練 Teacher Ensemble 產出 Q1 偽標籤，再餵回 Student 訓練，檢驗該折 13 戶真實 Q1 MAE 是否**確實勝過 Teacher Ensemble 本身**，並同時檢查 View C 不退步與 Audit B `30–50°F` 改善。
-- **實作策略（Curriculum + 不確定度加權）**：
-  1. 以跨家族 Teacher（LightGBM + CatBoost + XGBoost + 1D-CNN/GRU）預測 Test Q4，計算模型間標準差 `std` 作為不確定度指標。
-  2. **由易到難兩階段（Curriculum）**：第一輪先選 `std` 最低的高信心子集（搭配 `sample_weight` 約 `0.2–0.3`）讓 134 戶缺冬季住戶建立初步 Q4 響應；第二輪再依不確定度反比權重擴大納入試樣並加強 Student 正則化（Noisy Student：`colsample_bytree=0.7`, `subsample=0.8`）。
-  3. **只有當本地 View A 確認打敗 Teacher Ensemble 時**，才採用最終 Pseudo-Label 輸出提交。
+- **為何放在最後**：`CatBoost`、`XGBoost` 與 `PyTorch 1D-CNN/GRU` 皆能一次直接訓練於定案的 P2.5（Episode-Reset 特徵／滾動狀態）＋（通過 P3 把關之）對稱化/Pseudo-Label 資料底座上，避免每換一層工程就重複重訓四套家族，且真正壓搾出結構完全正交的模型互補性：
+  1. **安裝異質套件並建構四大模型家族**（均嚴格走過 View A 5-Fold + View C 雙視角 OOF 管線）：
+     - **LightGBM 家族**：已精煉之 P2.5 Champion（含 Huber `linear_tree` + `dr_med` + Episode-Reset）。
+     - **CatBoost (`loss_function='MAE'`)**：針對類別特徵 `household_id` / `Schedule` 與高階交互分裂進行對稱樹建模。
+     - **XGBoost (`objective='reg:absoluteerror'`)**：Depth-wise 生長策略與 LightGBM leaf-wise / `linear_tree` 互補。
+     - **PyTorch 時序神經網路（1D-CNN / Bi-GRU Episode Seq2Seq，L1 Loss）**：直接吃每個 Episode 與前後 `48` 步滑動窗口之外生氣象＋排程序列，天然學習建物 RC 散熱與連續外推，重點攻克樹模型尚未解決的 **`inactive` 滑行期室溫（`1.02–1.22°F`）** 與 **`< 2°F` 離散訓練外推**。
+  2. **分目標 L1 最佳化非負融合（Per-Target Meta-Ensembling）**：
+     - 於一致之 View A + View C OOF 上透過 `min Σ |y_k - Σ_m α_{k,m} ŷ_{k,m}|`（非負 simplex 約束）為 `indoor_temperature`、`cooling_energy`、`heating_energy`、`fan_energy` 分別求取跨家族最佳權重。
+  3. **終極物理解碼、後處理與 Kalman Anchor 定版**：
+     - 跨家族平均後重新精調：耗能極小值歸零門檻 `τ_cool / τ_heat` 與 Stage 3 雙峰邊界分類器門檻（`p_pos`, `p_sat30`）＋`0.25` 分鐘刻度對齊；
+     - 在最佳跨家族融合 `indoor_temperature` 預測上，重新校準並疊加 **Kalman Anchor（`Sep 30 23:30` 真實室溫銜接 Q4）** 產出最終提交檔。
