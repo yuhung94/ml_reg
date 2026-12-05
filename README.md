@@ -7,8 +7,12 @@ Kaggle competition: https://www.kaggle.com/competitions/ntu-115-1-ml-learning-te
 ## Setup
 
 ```bash
-source ~/myenv/bin/activate
+python3.12 -m venv .venv312
+source .venv312/bin/activate
+python -m pip install -r requirements.txt
 ```
+
+The dependency versions match the Python 3.12 environment used for the experiments.
 
 ## Structure
 
@@ -28,10 +32,10 @@ unzip -n ntu-115-1-ml-learning-tech-reg-game.zip -d data/raw
 
 ## Baseline
 
-With LightGBM, pandas and NumPy installed in `~/myenv`, run:
+With the environment activated, run:
 
 ```bash
-~/myenv/bin/python src/baseline.py --iterations 300 --submit
+python src/baseline.py --iterations 300 --submit
 ```
 
 This evaluates a September time split and writes `submissions/lightgbm_baseline.csv`.
