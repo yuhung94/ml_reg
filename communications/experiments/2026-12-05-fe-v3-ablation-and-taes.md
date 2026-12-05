@@ -8,7 +8,7 @@
 - **產出提交檔**（均通過 `883,200` 筆、`sample_submission.csv` ID 對齊、有限值與非負檢查）：
   - `submissions/lightgbm_v2_nodoy_reg_region_load_5fold_taes.csv`（`71,041,983 bytes`）— View A `1.57458`，去 `dayofyear`（**Kaggle LB `1.84887` 現行最佳**）
   - `submissions/lightgbm_v3_q4_doy_reg_region_load_5fold_taes.csv`（`70,855,233 bytes`）— **View A 最佳 (`1.56116`)**，含 `dayofyear`（Kaggle LB `1.90012`）
-  - `submissions/lightgbm_v3_clim_q4_nodoy_reg_region_load_5fold_taes.csv`（`71,814,346 bytes`）— 完整 FE v3 去 `dayofyear` (`1.57596`)
+  - `submissions/lightgbm_v3_clim_q4_nodoy_reg_region_load_5fold_taes.csv`（`71,814,346 bytes`）— 完整 FE v3 去 `dayofyear` (`1.57596`，Kaggle LB `1.84985`)
   - `submissions/lightgbm_v2_base_reg_region_load_5fold_taes.csv`（`70,811,936 bytes`）— View C 次佳 (`1.75809`)
   - `submissions/lightgbm_v3_clim_q4_doy_reg_region_load_5fold_taes.csv`（`71,076,626 bytes`）— **View C 最佳 (`1.75589`)**，View A `1.59053`
   - `submissions/lightgbm_v3_q4_nodoy_reg_region_load_5fold_taes.csv`（`71,853,391 bytes`）
@@ -138,7 +138,7 @@ OMP_NUM_THREADS=36 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/python src
 3. **移除 `dayofyear` 在 Kaggle Test Q4 獲得決定性驗證（LB 暴降 `-0.05125` 至 `1.84887`）**：
    - **Kaggle Leaderboard 實測結果**：`submissions/lightgbm_v2_nodoy_reg_region_load_5fold_taes.csv`（Submission ref `59378428`）實測 Public Score = **`1.84887`**，相較帶 `dayofyear` 的 `v3_q4_doy_reg`（`1.90012`）大幅再降 **`-0.05125`**、較 `all_v2` `region_load`（`1.91667`）累計降 **`-0.06780`**！
    - **原因解析**：儘管保留 `dayofyear` 在 1–9 月驗證集（View A `1.56116`、View C `1.76837`）看起來更準，但因為訓練期最大 `dayofyear = 273`（9 月 30 日），進入 10–12 月測試期（`274–365`）後單調 `dayofyear` 全部卡在 9 月底邊界葉節點，導致室溫均值偏高約 `+0.33°F`（`70.33 vs 70.02°F`）而嚴重低估深秋／冬季降溫。改由可平滑外推的 `doy_cos` 與長熱慣性接手後，Test Q4 泛化立刻獲得巨大改善，**後續所有模型應全面移除單調 `dayofyear`（`--no-doy`）**。
-   - 在去 `dayofyear` 設定下加入氣候空間特徵（`v3_clim_q4_nodoy_reg` vs `v3_q4_nodoy_reg`），可同時改善 View A（`1.58741 -> 1.57596`，`-0.01145`，折間標準差降至全場最低 `0.14998`）與 View C（`1.79426 -> 1.78607`）。
+   - 在去 `dayofyear` 設定下加入氣候空間特徵（`v3_clim_q4_nodoy_reg` vs `v3_q4_nodoy_reg`），可同時改善 View A（`1.58741 -> 1.57596`，`-0.01145`，折間標準差降至全場最低 `0.14998`）與 View C（`1.79426 -> 1.78607`）。實測 Kaggle Public Score（Submission ref `59381650`）為 **`1.84985`**，與本地 View A 排序高度吻合（`v2_nodoy_reg` CV `1.57458` / LB **`1.84887`** vs `v3_clim_q4_nodoy_reg` CV `1.57596` / LB **`1.84985`**，兩者差距僅 `+0.00098`），且較所有含 `dayofyear` 模型（`1.90012`）大勝約 `0.050`。
    - 反之在保留 `dayofyear` 與 `q4_hh_prof` 的情況下再疊加氣候空間（`v3_clim_q4_doy_reg`，66 特徵），View C 雖進一步降至全場最低 **`1.75589`**（略勝 `v2_base_reg` 之 `1.75809`），但 View A 卻從 `1.56116` 回升至 **`1.59053`**（`indoor` `0.89002 -> 0.91623`、`fan` `3.10529 -> 3.19555`；與 `v3_q4_doy_reg` 逐列 MAD：`indoor=0.13957, cool=0.09047, heat=0.17418, fan=0.42181`）。主因是 `v3_q4_doy_reg` 已含 `hh_q4_outdoor_mean`（與 `mds_1` 相關 `> 0.99`）、`hh_peak_utc_hour` 與 `household_id`，在 `colsample_bytree=0.8` 下重複加入住戶氣候代理變數會稀釋跨戶泛化分裂品質。
 4. **限制與後續方向**：
-   - 本輪尚未執行未正則化直接對照 `q4_hhprof`；已確認移除 `dayofyear` 對 Test Q4 至關重要，後續進入 **P1（Two-Stage OOF 目標物理耦合串接）** 與 **P2（極端低溫外推）** 時應固定採用 `--no-doy`＋正則化基準，並可進一步比較 `v2_nodoy_reg` 與 `v3_clim_q4_nodoy_reg` 之表現。
+   - 本輪尚未執行未正則化直接對照 `q4_hhprof`；綜合 View A、View C 與 Kaggle LB 實測結果，後續進入 **P1（Two-Stage OOF 目標物理耦合串接）** 與 **P2（極端低溫外推）** 應以 **`v2_nodoy_reg`（62 特徵，`--no-doy` ＋ `col0.8/sub0.8`，CV `1.57458` / LB `1.84887`）** 為統一鎖定底座，並將 `v3_clim_q4_nodoy_reg`（`1.84985`）留作 P3 多樣性融合候選。
