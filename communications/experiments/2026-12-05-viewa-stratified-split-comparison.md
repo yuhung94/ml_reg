@@ -119,6 +119,8 @@
    - `region_only_viewA` vs `old_viewA`：`indoor MAD=0.12194 (-0.06606)`、`cool MAD=0.08008 (+0.00430)`、`heat MAD=0.16062 (+0.04015)`、`fan MAD=0.25568 (+0.04683)`。
    - `region_load_viewA` vs `old_viewA`：`indoor MAD=0.10560 (+0.00481)`、`cool MAD=0.07702 (+0.00167)`、`heat MAD=0.17507 (+0.05809)`、`fan MAD=0.26924 (+0.03584)`。
    - `region_load_viewA` vs `region_only_viewA`：`indoor MAD=0.12469`、`cool MAD=0.08102`、`heat MAD=0.16139`、`fan MAD=0.21320`。
+4. **Kaggle Leaderboard 實測結果**：
+   - `submissions/lightgbm_all_v2_region_load_5fold_taes.csv`（Submission ref `59375040`）實測 Public Score = **`1.91667`**（相較完全相同特徵與超參數、僅差切法的原版 `1.93369` 再降 **`-0.01702`**，驗證分層 CV 穩定 Early Stopping 對未見過 Q1 住戶的泛化增益）。
 
 ---
 
@@ -128,8 +130,8 @@
    - 嚴格均勻分配 8 個氣候區後，5 折標準差由 `0.25088`（fixed 300）/ `0.25476`（TAES）大幅下降至 **`0.14623` / `0.14399`**（`region_only`）與 **`0.15209` / `0.17166`**（`region_load`），降幅約 **33%–43%**，極差由 `0.766` 縮至 `0.345–0.505`。
    - `region_only_viewA` 的 Pooled MAE（`1.63447` / `1.60139`）比 `old_viewA` 高約 `+0.020`，反映出原切法僅因 Fold 0 集中了低耗能住戶且 Fold 2 塞入較多冷區戶而造成的難度偏移；只靠外生氣候區分層仍難均分同區內個別住戶的高耗能習慣（例如 Fold 4 暖氣均值仍達 `5.26`）。
 2. **`region_load_viewA` 兼顧均衡與更高精度，建議作為後續 P0–P4 統一主 CV**：
-   - 在相同特徵與超參數下，`region_load_viewA + TAES` 的 Pooled OOF Weighted MAE 降至 **`1.57775`**（優於 `old_viewA` 的 `1.58102`），其中室溫降至 **`0.90221`**、暖氣降至 **`2.33941`**。
+   - 在相同特徵與超參數下，`region_load_viewA + TAES` 的 Pooled OOF Weighted MAE 降至 **`1.57775`**（優於 `old_viewA` 的 `1.58102`），其中室溫降至 **`0.90221`**、暖氣降至 **`2.33941`**，且 Kaggle LB 實測由 `1.93369` 進一步降至 **`1.91667`**（`-0.01702`）。
    - 更關鍵的是修正了 Early Stopping：消除 `old_viewA` Fold 0 `heating_energy` 僅停在 `31` 棵樹的早衰問題（最低升至 `134` 棵樹，標準差 `248.49 -> 171.83`），且讓 `fan_energy` 早停步數標準差從 `96.35` 銳減至 **`38.48`**（`152–256` 棵樹）。
 3. **限制與後續注意**：
    - 氣候分群 `R1`–`R8` 基於 `test.csv` 4,416 步純外生室外溫度計算，未含任何目標值；`region_load_viewA` 使用 Q1 住戶總暖氣/風扇決定折別（同標準 `StratifiedKFold` 精神），訓練過程維持嚴格跨戶隔離。
-   - 若要檢驗切分本身對 Kaggle Test Q4（未見過 Q1 的 134 戶為主）是否也有實質正向增益，可優先上傳 `submissions/lightgbm_all_v2_region_load_5fold_taes.csv` 對照 `1.93369`。
+   - 純外生分層檔 `submissions/lightgbm_all_v2_region_only_5fold_taes.csv` 亦已備妥，如有需要可進一步上傳比對純外生切分與 `region_load` 之 LB 差異。
