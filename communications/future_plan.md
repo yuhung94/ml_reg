@@ -1,56 +1,54 @@
 # 後續優化路線圖（Future Plan）
 
-- **制定日期**：2026-12-05
+- **制定日期**：2026-12-05（最近更新：2026-12-05）
 - **目前最佳成績**：
-  - 本地 View A (`q1_group_ood`) Weighted MAE：**`1.58102`**（`indoor=0.91227, cool=0.57223, heat=2.34433, fan=3.16398`）
-  - 本地 View C (`sep_forward`) Weighted MAE：**`1.81426`**（`indoor=0.95278, cool=3.10207, heat=0.08644, fan=3.97724`）
+  - 本地 `region_load_viewA`（分層 Q1 跨戶 5-Fold）Weighted MAE：**`1.57458`**（鎖定 P1 底座 `v2_nodoy_reg`，View C **`1.77832`**；含 `doy` 最佳為 `v3_q4_doy_reg` `1.56116`）
   - **Kaggle Leaderboard 推進軌跡**：
     1. `lightgbm_baseline.csv`（11 特徵、9 月驗證）：**`2.15367`**
     2. `lightgbm_hvac_all.csv`（18 特徵、全量 300 樹）：**`2.11229`**（`-0.04138`）
     3. `lightgbm_hvac_all_viewA_5fold.csv`（18 特徵、View A 5-Fold 300 樹）：**`2.10638`**（`-0.00591`）
     4. `lightgbm_hvac_all_viewA_5fold_es.csv`（18 特徵、View A 5-Fold ES）：**`2.10320`**（`-0.00318`）
-    5. `lightgbm_all_v2_viewA_5fold_taes.csv`（63 特徵、View A 5-Fold Target-Aware ES）：**`1.93369`**（**`-0.16951`**，累計 **`-0.21998`**）
+    5. `lightgbm_all_v2_viewA_5fold_taes.csv`（63 特徵、View A 5-Fold Target-Aware ES）：**`1.93369`**（`-0.16951`）
+    6. `lightgbm_all_v2_region_load_5fold_taes.csv`（P0 氣候區+負載分層 5-Fold CV）：**`1.91667`**（`-0.01702`）
+    7. `lightgbm_v3_q4_doy_reg_region_load_5fold_taes.csv`（P0 FE v3 補缺+Q4畫像+正則化，含 `doy`）：**`1.90012`**（`-0.01655`）
+    8. `lightgbm_v2_nodoy_reg_region_load_5fold_taes.csv`（P0 去 `dayofyear` + `col0.8/sub0.8`）：**`1.84887`**（**`-0.05125`**，累計 **`-0.30480`**）
+    9. `lightgbm_v3_clim_q4_nodoy_reg_region_load_5fold_taes.csv`（P0 完整 FE v3 去 `doy`）：**`1.84985`**（留作 P3 多樣性候選）
 
 ---
 
 ## 本機運算與基準備忘
 
-- **硬體環境**：Apple M3（4 P-core + 4 E-core）。
-- **提速預設**：所有數值特徵維持 `float32`、LightGBM 開啟 `force_col_wise=True`、`n_jobs=4`–`6`（避免過度調度到慢速 E-core），消融快篩時可先固定參數比對同基準，確定後再跑完整 5-Fold Target-Aware ES。
+- **硬體環境**：
+  - 工作站叢集 `ws1`–`ws6`（皆為 Dual Intel Xeon Platinum 8352V，144 logical CPUs / 755 GiB RAM，`@student nproc = 2048` threads），可透過 `ssh` + `rsync` 平行執行，每機單進程以 `OMP_NUM_THREADS=72 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 --n-jobs 72` 跑完整 5-Fold TAES 約 `7–9 分鐘`。
+  - 原先本機開發機為 Apple M3（4 P-core + 4 E-core）。
+- **提速預設**：所有數值特徵維持 `float32`、LightGBM 開啟 `force_col_wise=True`，`.venv/bin/python`（LightGBM 4.6.0 / Python 3.12.16）。
 - **既有架構重點程式**：
-  - [src/fe_v2_experiment.py](../src/fe_v2_experiment.py)（目前最強特徵管線與 TAES 訓練）
-  - [src/eda_household_regions.py](../src/eda_household_regions.py)（200 戶相似矩陣、8 氣候區與 2D MDS 嵌入）
+  - [src/fe_v2_experiment.py](../src/fe_v2_experiment.py)（v2 特徵與 TAES 訓練）
+  - [src/cv_stratified.py](../src/cv_stratified.py)（8 氣候區、`region_load_viewA` 分層 5-Fold、2D MDS 與氣象補缺）
+  - [src/fe_v3_experiment.py](../src/fe_v3_experiment.py)（FE v3 消融與正則化多機 TAES）
   - [src/cv_eval.py](../src/cv_eval.py)（三視角驗證基礎模組）
 
 ---
 
 ## 分階段優化計畫（P0 → P4）
 
-### P0｜CV 穩定化、氣象補缺與特徵精煉（最高優先、最快見效）
+### ✅ P0｜CV 穩定化、氣象補缺與特徵精煉（已完成，LB `1.93369 → 1.84887`）
 
-1. **升級「氣候區＋耗能強度分層」5-Fold Q1 OOD CV**
-   - **問題**：原 View A 5 折僅依 `(q1_rows, household_id)` 輪詢，造成 Fold 0 (`1.244`, 風扇均值 2.86, 暖氣 1.59) 與 Fold 4 (`2.010`, 風扇均值 11.48) 難度落差太大，也使 `heating_energy` Early Stopping 步數震盪（`31`–`766` 樹）。
-   - **做法**：依 [eda_household_regions.py](../src/eda_household_regions.py) 找出的 **8 個氣候區 (`region_id`)** 與各戶 Q1 平均暖氣/風扇強度做**分層 Group 5-Fold**；另可測試在各折內加入「溫和過渡季（如 4 月或 9 月部分樣本）」作為 Early Stopping 監控，避免單一冷季驗證再次把 `cooling_energy` 截斷。
-2. **鄰居氣象補缺 + 氣候空間特徵（FE v3）**
-   - **鄰居修補室外缺值**：用 `test.csv` 定義的 `corr >= 0.98` 最近鄰（已驗證 9 月重建 MAE `1.175°F`），優先填補 `train` 活性期 `1,057` 筆與 `test` 活性期 `720` 筆（93.3% 可修補）之 `Outdoor_Temperature` / `Outdoor_Humidity` 缺值，確保所有滾動特徵零斷裂。
-   - **加入氣候座標與同區基準**：納入 `region_id`（`R1`–`R8`）、2D MDS 氣候座標 `(mds_1, mds_2)`，幫助缺 Q1 的 134 戶更穩健共享同區鄰居的冬季行為。
-   - **特徵精簡與 `dayofyear` 對照驗證**：
-     - 測試 **`all_v2` 拔除 `Group 3 (household_profile)`**（因 `plus_hh_prof` 單獨加入曾讓 View A 從 `1.6629` 退步至 `1.6940`）。
-     - 在已納入 `doy_cos` 與 `72h` 熱慣性的前提下，實測 `all_v2_no_doy` 的 TAES 提交表現（LB 對照），最終確認移除單調 `dayofyear` 是否對 Q4 11–12 月更安全。
+- [x] **升級「氣候區＋耗能強度分層」5-Fold Q1 OOD CV (`region_load_viewA`)**：5 折標準差由 `0.255` 降至 `0.172`，消除 `heating` `31` 樹早停崩潰，LB 實測由 `1.93369` 降至 **`1.91667`**。
+- [x] **正則化與去偏 Q4 住戶畫像 (`colsample_bytree=0.8, subsample=0.8, subsample_freq=1`)**：修正預設 LightGBM 高方差分裂，View C 降至 `1.758–1.768`，`v3_q4_doy_reg` 將 View A 壓至 `1.56116`、LB 降至 **`1.90012`**。
+- [x] **移除單調 `dayofyear`（`--no-doy`）決定性驗證**：確認訓練期 `dayofyear <= 273` 在 10–12 月測試期造成 `+0.33°F` 暖偏差，停用 `dayofyear` 的 `v2_nodoy_reg`（62 特徵）將 LB 大幅推低至 **`1.84887`**（`-0.05125`），鎖定作為 P1 統一底座；`v3_clim_q4_nodoy_reg`（`1.84985`，各折最穩且冷暖較準）留作 P3 多樣性融合候選。
 
 ---
 
-### P1｜Two-Stage 目標間物理耦合串接
+### ✅ P1｜Two-Stage 目標間物理耦合串接（已完成，View A `1.57458 → 1.50558`）
 
-- **動機**：EDA 顯示 `cooling_energy` 與 `fan_energy` Pearson 相關高達 **`0.7103`**，冷暖氣任一開啟時風扇 **99.56%** 必轉，且佔權重 40% 的 `indoor_temperature` 直接反映 HVAC 是否介入。
-- **做法**：
-  - **Stage 1**：使用 5-Fold OOF（嚴禁使用真實 target lag 造成測試期不對稱）產生訓練期 OOF 與測試期預測的 `oof_indoor_temp`、`oof_cooling`、`oof_heating`（以及衍生的預測開關強度/與目標溫差 `oof_indoor - CoolSetpoint`）。
-  - **Stage 2**：將上述 Stage 1 預測特徵（及其短時滾動統計）餵給 `fan_energy` 模型（並雙向測試是否也能微幅修正其他目標）。
-  - **檢驗原則**：必須在 View A 與 View C 同時確認對 `fan_energy` MAE 與整體 Weighted MAE 有實質下降才保留。
+- [x] **零洩漏 Stage 1 OOF + 雙視角嚴格驗證**（[P1 實驗紀錄](experiments/2026-12-05-p1-two-stage-oof.md)）：
+  - 對比 `s1_group5`（整戶全期抽離 `2.72903`）與 `s1_calib`（Q1 跨戶 5-Fold `1.59955` ＋ Q2–Q3 LOMO `1.73110`，與全 200 戶皆見過訓練集之 Test Q4 一致）。
+  - 在 `p1_calib_core_col07`（`core` 即時物理耦合＋`colsample=0.7`）下，**全 4 個目標在 `region_load_viewA` 與 View C 雙雙改善**：View A 由 `1.57458` 暴降至 **`1.50558`**（**`-0.06900`**，其中 `fan_energy` `-0.20498`、`heating` `-0.08196`、`cooling` `-0.05133`），View C 降至 **`1.77204`**（`-0.00628`）；已產出 `submissions/lightgbm_p1_all4_v2_nodoy_reg_5fold_taes.csv` 待測 LB。
 
 ---
 
-### P2｜對抗 Q4 低溫偏移與 `-17°F` 極端外推短板
+### 🔄 P2｜對抗 Q4 低溫偏移與 `-17°F` 極端外推短板（待啟動）
 
 - **問題**：Test Q4 均溫 `52.03°F`、最低溫 `-17°F`（Train 最低僅 `2°F`、且 70% 訓練樣本在暖季）；樹模型在超出訓練葉節點範圍時無法外推，會直接拉平暖氣預測。
 - **兩條互補路線**：
