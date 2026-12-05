@@ -10,14 +10,17 @@ from scipy.spatial.distance import squareform
 N_REGIONS = 8
 
 
-def compute_climate_regions(test: pd.DataFrame, n_regions: int = N_REGIONS) -> dict[int, int]:
-    """Cluster households by pairwise Test Outdoor_Temperature MAE and order cold -> warm (1..K)."""
+def compute_weather_similarity(
+    test: pd.DataFrame,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute household IDs, pairwise Test Outdoor_Temperature correlation, and MAE matrices."""
     ts = pd.to_datetime(test["timestamp"], utc=True)
     hh_ids = np.sort(test["household_id"].unique())
     t_piv = (
         test.assign(_ts=ts)
         .pivot(index="_ts", columns="household_id", values="Outdoor_Temperature")[hh_ids]
     )
+    corr_t = t_piv.corr().to_numpy(dtype=np.float64)
     t_arr = t_piv.to_numpy(dtype=np.float64)
     n_hh = len(hh_ids)
 
@@ -26,6 +29,13 @@ def compute_climate_regions(test: pd.DataFrame, n_regions: int = N_REGIONS) -> d
         mae_t[i, :] = np.nanmean(np.abs(t_arr[:, i : i + 1] - t_arr), axis=0)
     mae_t = 0.5 * (mae_t + mae_t.T)
     np.fill_diagonal(mae_t, 0.0)
+    np.fill_diagonal(corr_t, 1.0)
+    return hh_ids, corr_t, mae_t
+
+
+def compute_climate_regions(test: pd.DataFrame, n_regions: int = N_REGIONS) -> dict[int, int]:
+    """Cluster households by pairwise Test Outdoor_Temperature MAE and order cold -> warm (1..K)."""
+    hh_ids, _, mae_t = compute_weather_similarity(test)
 
     condensed = squareform(mae_t, checks=False)
     z = linkage(condensed, method="ward")
@@ -45,6 +55,136 @@ def compute_climate_regions(test: pd.DataFrame, n_regions: int = N_REGIONS) -> d
     )
     remap = {int(old): new_idx for new_idx, old in enumerate(cluster_order.index, start=1)}
     return {int(hh): remap[int(raw)] for hh, raw in zip(hh_ids, raw_labels)}
+
+
+def compute_climate_space(test: pd.DataFrame, n_regions: int = N_REGIONS) -> pd.DataFrame:
+    """Compute per-household climate region_id and sign-canonicalized 2D Classical MDS coords."""
+    hh_ids, _, mae_t = compute_weather_similarity(test)
+    region_map = compute_climate_regions(test, n_regions=n_regions)
+
+    d2 = mae_t ** 2
+    row_mean = d2.mean(axis=1, keepdims=True)
+    col_mean = d2.mean(axis=0, keepdims=True)
+    grand_mean = d2.mean()
+    b = -0.5 * (d2 - row_mean - col_mean + grand_mean)
+    eigvals, eigvecs = np.linalg.eigh(b)
+    idx = np.argsort(eigvals)[::-1][:2]
+    vals = np.maximum(eigvals[idx], 0.0)
+    coords = eigvecs[:, idx] * np.sqrt(vals)
+
+    q4_mean = (
+        test.groupby("household_id")["Outdoor_Temperature"]
+        .mean()
+        .reindex(hh_ids)
+        .to_numpy(dtype=np.float64)
+    )
+    ts = pd.to_datetime(test["timestamp"], utc=True)
+    hr = ts.dt.hour + ts.dt.minute / 60.0
+    prof = (
+        test.assign(_hr=hr)
+        .groupby(["household_id", "_hr"])["Outdoor_Temperature"]
+        .mean()
+        .reset_index()
+    )
+    angles = 2.0 * np.pi * prof["_hr"] / 24.0
+    prof["_c"] = prof["Outdoor_Temperature"] * np.cos(angles)
+    prof["_s"] = prof["Outdoor_Temperature"] * np.sin(angles)
+    agg = prof.groupby("household_id")[["_c", "_s"]].sum().reindex(hh_ids)
+    peak_utc_hr = ((np.arctan2(agg["_s"], agg["_c"]) * 24.0 / (2.0 * np.pi)) % 24.0).to_numpy(
+        dtype=np.float64
+    )
+
+    if np.corrcoef(coords[:, 0], q4_mean)[0, 1] < 0:
+        coords[:, 0] = -coords[:, 0]
+    if np.corrcoef(coords[:, 1], peak_utc_hr)[0, 1] < 0:
+        coords[:, 1] = -coords[:, 1]
+
+    return pd.DataFrame(
+        {
+            "region_id": [region_map[int(h)] for h in hh_ids],
+            "mds_1": coords[:, 0].astype(np.float32),
+            "mds_2": coords[:, 1].astype(np.float32),
+        },
+        index=pd.Index(hh_ids, name="household_id"),
+    )
+
+
+def impute_outdoor_weather(
+    combined: pd.DataFrame,
+    test: pd.DataFrame,
+    train_len: int,
+    corr_threshold: float = 0.98,
+    top_k: int = 3,
+) -> tuple[pd.DataFrame, dict[str, int]]:
+    """Repair missing Outdoor_Temperature and Outdoor_Humidity using top-K high-corr neighbors."""
+    df = combined.copy()
+    hh_ids, corr_t, mae_t = compute_weather_similarity(test)
+    hh_to_pos = {int(h): i for i, h in enumerate(hh_ids)}
+
+    stats: dict[str, int] = {
+        "train_temp_before": int(df.iloc[:train_len]["Outdoor_Temperature"].isna().sum()),
+        "train_hum_before": int(df.iloc[:train_len]["Outdoor_Humidity"].isna().sum()),
+        "test_temp_before": int(df.iloc[train_len:]["Outdoor_Temperature"].isna().sum()),
+        "test_hum_before": int(df.iloc[train_len:]["Outdoor_Humidity"].isna().sum()),
+    }
+
+    miss_any = df["Outdoor_Temperature"].isna() | df["Outdoor_Humidity"].isna()
+    if not miss_any.any():
+        stats.update(
+            {
+                "train_temp_after": stats["train_temp_before"],
+                "train_temp_repaired": 0,
+                "train_hum_after": stats["train_hum_before"],
+                "train_hum_repaired": 0,
+                "test_temp_after": stats["test_temp_before"],
+                "test_temp_repaired": 0,
+                "test_hum_after": stats["test_hum_before"],
+                "test_hum_repaired": 0,
+            }
+        )
+        return df, stats
+
+    ts_all = pd.to_datetime(df["timestamp"], utc=True)
+    affected_ts = set(ts_all.loc[miss_any].tolist())
+    sub = df.loc[ts_all.isin(affected_ts), ["household_id", "Outdoor_Temperature", "Outdoor_Humidity"]].copy()
+    sub["_ts"] = ts_all.loc[sub.index]
+
+    for col in ["Outdoor_Temperature", "Outdoor_Humidity"]:
+        piv = sub.pivot(index="_ts", columns="household_id", values=col).reindex(columns=hh_ids)
+        piv_arr = piv.to_numpy(dtype=np.float64)
+        ts_to_ridx = {t_val: idx for idx, t_val in enumerate(piv.index)}
+
+        miss_idx = df.index[df[col].isna()]
+        updates_idx: list = []
+        updates_val: list[float] = []
+        for row_idx in miss_idx:
+            r_pos = ts_to_ridx[ts_all.at[row_idx]]
+            c_pos = hh_to_pos[int(df.at[row_idx, "household_id"])]
+            row_vals = piv_arr[r_pos]
+            valid = np.isfinite(row_vals) & (corr_t[c_pos] >= corr_threshold)
+            valid[c_pos] = False
+            cand_cols = np.where(valid)[0]
+            if cand_cols.size == 0:
+                continue
+            order = np.argsort(mae_t[c_pos, cand_cols])[:top_k]
+            nbrs = cand_cols[order]
+            w = 1.0 / np.maximum(mae_t[c_pos, nbrs], 0.05)
+            imputed = float(np.sum(w * row_vals[nbrs]) / np.sum(w))
+            updates_idx.append(row_idx)
+            updates_val.append(imputed)
+
+        if updates_idx:
+            df.loc[updates_idx, col] = updates_val
+
+    stats["train_temp_after"] = int(df.iloc[:train_len]["Outdoor_Temperature"].isna().sum())
+    stats["train_temp_repaired"] = stats["train_temp_before"] - stats["train_temp_after"]
+    stats["train_hum_after"] = int(df.iloc[:train_len]["Outdoor_Humidity"].isna().sum())
+    stats["train_hum_repaired"] = stats["train_hum_before"] - stats["train_hum_after"]
+    stats["test_temp_after"] = int(df.iloc[train_len:]["Outdoor_Temperature"].isna().sum())
+    stats["test_temp_repaired"] = stats["test_temp_before"] - stats["test_temp_after"]
+    stats["test_hum_after"] = int(df.iloc[train_len:]["Outdoor_Humidity"].isna().sum())
+    stats["test_hum_repaired"] = stats["test_hum_before"] - stats["test_hum_after"]
+    return df, stats
 
 
 def _snake_assign_and_refine(
