@@ -7,7 +7,8 @@
     - Stage 1 路由 `routed_core_col08`：View A **`1.55729`** / View C **`1.77140`**
     - Stage 2A/2B (`s2_champion_oof.npz`)：View A **`1.43421`** / View C **`1.69976`**
     - **Stage 3 All-4 Champion Direct**：View A **`1.35608`** / View C **`1.65907`**（+Kalman **`1.64682`**）— 已實測 **Kaggle Public LB `1.68806`**（較 `1.84887` 暴降 **`-0.16081`**）
-    - **P2.5 Episode / Cycle-Reset Champion**：View A **`1.32790`** / View C Direct **`1.64680`** / View C + Kalman(`λ=0.25`) **`1.63682`**（四目標全數雙視角淨勝；已實測 Kaggle Public LB：**Direct `1.65101`**、**Kalman `1.61464`**，較 Stage 3 Direct `1.68806` 再降 **`-0.07342`**）。
+    - **P2.5 Episode / Cycle-Reset Champion**：View A **`1.32790`** / View C Direct **`1.64680`** / View C + Kalman(`λ=0.25`) **`1.63682`**（實測 **Direct `1.65101`**、**Kalman `1.61464`**）。
+    - **P3 Kalman v2 + Cold-Season Symmetry Champion（無單家族 pseudo）**：View A **`1.31593`** / `VA_SM` **`1.39942`** / View C **`1.63430`**（Audit B `heating` 落差由 `-42.00%` 砍半至 `-21.31%`、`fan` `-8.80% → -4.48%`；已實測 **Kaggle Public LB `1.59451`**，Ref `59429454`，較 P2.5 Kalman 再降 **`-0.02013` 正式突破 `1.60`**）。
   - **Kaggle Leaderboard 推進軌跡**：
     1. `lightgbm_baseline.csv`（11 特徵、9 月驗證）：**`2.15367`**
     2. `lightgbm_hvac_all.csv`（18 特徵、全量 300 樹）：**`2.11229`**（`-0.04138`）
@@ -20,14 +21,17 @@
     9. `lightgbm_v3_clim_q4_nodoy_reg_region_load_5fold_taes.csv`（P0 完整 FE v3 去 `doy`）：**`1.84985`**（留作 P4 多樣性候選）
     10. `lightgbm_dag_p2_stage3_champion_direct.csv`（Stage 3 DAG-A + P2 Huber `linear_tree` + 無 ID 暖氣閘門 + 風扇物理殘差雙峰 `0.25m`）：**`1.68806`**（**`-0.16081`**）
     11. `lightgbm_dag_p25_episode_champion_direct.csv`（P2.5 Episode-Reset L1+L2 `hard_ep_reset` Direct，Ref `59417613`）：**`1.65101`**（**`-0.03705`**）
-    12. **`lightgbm_dag_p25_episode_champion_kalman.csv`**（P2.5 Episode-Reset + Kalman Anchor `λ=0.25`，Ref `59417617`）：**`1.61464`**（較 P2.5 Direct 再降 **`-0.03637`**、累計 **`-0.53903` / `-25.0%`**）
+    12. `lightgbm_dag_p25_episode_champion_kalman.csv`（P2.5 Episode-Reset + Kalman Anchor `λ=0.25`，Ref `59417617`）：**`1.61464`**（較 P2.5 Direct 再降 **`-0.03637`**）
+    13. **`lightgbm_p3_kalman_champion.csv`**（P3 Wave 1–2 Kalman v2 + EB 冷季對稱 + Refreshed Fan，Ref `59429454`）：**`1.59451`**（較 P2.5 Kalman 再降 **`-0.02013`**、累計較初期基線 `2.15367` 下降 **`-0.55916` / `-26.0%`**）
 
 ---
 
 ## 本機運算與基準備忘
 
 - **硬體環境**：
-  - 工作站叢集 `ws1`–`ws6`（皆為 Dual Intel Xeon Platinum 8352V，144 logical CPUs / 755 GiB RAM，`@student nproc = 2048` threads），可透過 `ssh` + `rsync` 平行執行，每機單進程以 `OMP_NUM_THREADS=72 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 --n-jobs 72` 跑完整 5-Fold TAES 約 `7–9 分鐘`。
+  - 工作站叢集 `ws1`–`ws10`（全 10 台皆可 SSH 連線、無 GPU、每台 **Dual Intel Xeon Platinum 8352V @ 2.10GHz = 144 logical CPUs / 755 GiB RAM**，合計 `1,440` 邏輯核心；`ulimit -u` / `@student nproc = 2048` 為**單機 OS 使用者總執行緒/行程上限**，非可用 CPU 核心數）。
+  - 單機應依 `uptime` 負載控管於 **`OMP_NUM_THREADS=36..72 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1`**（避免在單台塞近 2000 threads 造成搶核或 `EAGAIN`），改以跨機水平平行擴展（滿載 `--n-jobs 72` 跑完整 5-Fold TAES 約 `7–9 分鐘`）。
+  - **節點就緒度與空間**：`ws1`–`ws6` 已備妥 `/var/tmp/b13902103/ml_reg/.venv` 與 `data/raw/`（`/var/tmp` 剩餘空間：`ws1` `17G`、`ws2`–`ws6` `43–57G`）；`ws7`–`ws10` 目前通常極閒置且 `ws10` 擁有 **`2.6T` 可用空間**（`/var/tmp` `7.5T`），惟尚未佈署 `ml_reg/.venv` 與 `data/raw/`，啟用前須先以 `rsync`／虛擬環境同步（`ws2` 之 `scratch/` 不跨機共享）。
   - 原先本機開發機為 Apple M3（4 P-core + 4 E-core）。
 - **提速預設**：所有數值特徵維持 `float32`、LightGBM 開啟 `force_col_wise=True`，`.venv/bin/python`（LightGBM 4.6.0 / Python 3.12.16）。
 - **既有架構重點程式**：
@@ -76,33 +80,34 @@
 
 ---
 
-## P2.5 後續優化路線圖（已依使用者指示將跨家族 Ensemble 移至 Pseudo-Label 之後）
+## P3 實證總結與 P4 / P5 更新路線（先跨家族 Ensemble，再考量 Pseudo-Label）
 
-### P3（移至 Ensemble 之前）｜134 戶冷季對稱性補齊＋Curriculum Pseudo-Labeling（半監督自訓）
+### ✅ P3｜Kalman v2 升級 ＋ 134 戶冷季對稱性補齊 ＋ 單家族 Pseudo-Label 把關（Wave 1–2 完成、Wave 3 觸發安全備案退回；LB `1.61464 → 1.59451`）
 
-- **為何排在 P2.5 後、壓軸 Ensemble 前**：讓未見過 Q1 冬季的 `134` 戶先在單一強底座上學到物理一致的 Q4 低溫響應，再交由壓軸 **P4 多家族異質模型（CatBoost / XGBoost / 時序 NN）**於同一個強化資料池上全面重新訓練並融合，使壓軸 Ensemble 一次吃滿偽標籤與全部工程特徵的最後紅利。
-- **冷季對稱性先置補強（Pseudo-Label 前清理殘餘 `-42%` 偏差）**：
-  - 系統對比 **無 `household_id` 與「Q2–Q3 對稱化設定點／氣候鄰居特徵」** 在 P2.5 暖氣／風扇底座的 Audit B 收斂效果，確保進入偽標籤的 Teacher 本身已將 134 戶冷季低估降至最低。
-- **Teacher 委員會與防確認偏誤（Anti-Confirmation-Bias）無洩漏把關機制**：
-  1. **內部多樣性 LightGBM 委員會算不確定度**：結合多種結構差異之 LightGBM 模型（標準 L1 + Huber `linear_tree` + 密度比加權 `dr_med` + Episode Closed-Loop Rollout + Kalman Anchor）對 Test Q4 產出預測均值 `ŷ_Q4` 與預測標準差 `std_Q4`（度量對 134 戶在低溫段的不確定度）。
-  2. **本地強制無洩漏模擬驗證（硬性過關門檻）**：在 View A 每一折中，刻意將該折驗證的約 `13` 戶 Q1 資料視為「無標籤冬季資料」，僅用該折訓練集訓練 Teacher 產生該 13 戶之 Q1 偽標籤、再訓練 Student；**只有同時滿足：(a) 該折 13 戶真實 Q1 MAE 確實勝過 Teacher 本身（證實無確認偏誤放大）、(b) View C 9 月不退步、(c) Audit B `30–50°F` 偏差持續改善**，才正式將 Test Q4 偽標籤納入定案資料池。
-  3. **安全備案（Fallback Policy）**：由於目前僅有單一 LightGBM 家族，若 View A 遮蔽驗證顯示單家族偽標籤仍有確認偏誤（無法打敗 Teacher），立即啟動備案：**暫緩納入偽標籤，先進 CatBoost / XGBoost 補齊跨家族異質投票生成多家族偽標籤，再完成 P3 與壓軸 P4**。
-- **課程學習（Two-Stage Curriculum + Noisy Student 正則化）**：
-  - **Stage 3-A（高信心冷季建立期）**：優先納入 `std_Q4` 最低之高信心子集（搭配 `sample_weight ∈ [0.2, 0.35]`）對齊 134 戶 Q4 溫區響應；
-  - **Stage 3-B（全量不確定度反比＋強正則化 Student）**：依 `1 / (1 + α·std)` 反比加權並加強 Noisy Student 隨機擾動（`colsample_bytree=0.7`, `subsample=0.8`）。
+- [x] **Wave 1A–2（`Kalman v2 + SymHeat EB + Refreshed Fan`，[P3 實驗紀錄](experiments/2026-12-06-p3-kalman-v2-symmetry-and-pseudo-gate.md)、[src/p3_kalman_symmetry_pseudo.py](../src/p3_kalman_symmetry_pseudo.py)）**：
+  - 建置 **`VA_SM`（View A-SummerMask，移除 `val_hh` 1–5 月模擬 89 戶 Jun–Sep 住戶）**與 `76` 欄嚴格對稱矩陣 `make_symmetric_nohh_df`（移除 `household_id`、`10` 個指紋與 `55` 戶單戶 `custom_*` 排程）；
+  - `Kalman v2` (`kal_blend_p25ep w30@0.30`) 將室溫推進至 **`0.78504 / 0.80656 (VA_SM) / 0.93696`**；`s1_heat_nohh_pure` ＋ `EB_K150_tau40`（依正暖氣曝光數 `N_hpos/(N_hpos+150)` 動態切換 `with_hh`/`nohh`）砍半 Test Q4 `30–50°F` 暖氣偏差（`-42.00% → -21.31%`）且大降 `VA_SM` `-0.07842`（`2.28441`）；搭配 `p3_mix50_roll` 刷新風扇後，達成 **`VA 1.31593 / VA_SM 1.39942 / VC 1.63430`**，Kaggle **Public LB 實測 `1.59451`**（再降 `-0.02013`）。
+- [x] **Wave 3（單家族 Pseudo-Label 把關實測 → 確認失效並啟動備案）**：
+  - `cooling_energy`（8/8 退化 `VASM` / `VC`）與 `fan_energy`（8/8 全面退化，`VASM +0.103..+0.253`）遭 Gate 3 駁回；`heating_energy` 雖表面微降 `VA/VC`，但 `with_hh` Student 在 `VASM` 嚴重回退 `+0.05137`（純 Student `+0.153..+0.166`），已將 Gate 3 收緊為禁止 `VASM > +0.002` 並加入 `--ignore-pseudo` 防呆；`indoor_temperature` 依使用者同意提前停跑（並記取 `110` 模型 / `83,028` 樹過度展開教訓）。依 Fallback Policy 正式棄用單家族 pseudo-label，將資源直接轉向 **P4 跨家族架構多樣性**。
 
 ---
 
-### P4（壓軸最終階段）｜跨家族異質模型、Episode 序列神經網路與終極 Ensemble＋後處理
+### 🔄 P4（當前主軸）｜精簡版跨家族異質模型與 Per-Target Ensemble（CatBoost + XGBoost + PyTorch）
 
-- **為何放在最後**：`CatBoost`、`XGBoost` 與 `PyTorch 1D-CNN/GRU` 皆能一次直接訓練於定案的 P2.5（Episode-Reset 特徵／滾動狀態）＋（通過 P3 把關之）對稱化/Pseudo-Label 資料底座上，避免每換一層工程就重複重訓四套家族，且真正壓搾出結構完全正交的模型互補性：
-  1. **安裝異質套件並建構四大模型家族**（均嚴格走過 View A 5-Fold + View C 雙視角 OOF 管線）：
-     - **LightGBM 家族**：已精煉之 P2.5 Champion（含 Huber `linear_tree` + `dr_med` + Episode-Reset）。
-     - **CatBoost (`loss_function='MAE'`)**：針對類別特徵 `household_id` / `Schedule` 與高階交互分裂進行對稱樹建模。
-     - **XGBoost (`objective='reg:absoluteerror'`)**：Depth-wise 生長策略與 LightGBM leaf-wise / `linear_tree` 互補。
-     - **PyTorch 時序神經網路（1D-CNN / Bi-GRU Episode Seq2Seq，L1 Loss）**：直接吃每個 Episode 與前後 `48` 步滑動窗口之外生氣象＋排程序列，天然學習建物 RC 散熱與連續外推，重點攻克樹模型尚未解決的 **`inactive` 滑行期室溫（`1.02–1.22°F`）** 與 **`< 2°F` 離散訓練外推**。
-  2. **分目標 L1 最佳化非負融合（Per-Target Meta-Ensembling）**：
-     - 於一致之 View A + View C OOF 上透過 `min Σ |y_k - Σ_m α_{k,m} ŷ_{k,m}|`（非負 simplex 約束）為 `indoor_temperature`、`cooling_energy`、`heating_energy`、`fan_energy` 分別求取跨家族最佳權重。
-  3. **終極物理解碼、後處理與 Kalman Anchor 定版**：
-     - 跨家族平均後重新精調：耗能極小值歸零門檻 `τ_cool / τ_heat` 與 Stage 3 雙峰邊界分類器門檻（`p_pos`, `p_sat30`）＋`0.25` 分鐘刻度對齊；
-     - 在最佳跨家族融合 `indoor_temperature` 預測上，重新校準並疊加 **Kalman Anchor（`Sep 30 23:30` 真實室溫銜接 Q4）** 產出最終提交檔。
+- **為何先 Ensemble 再決定 P5 Pseudo-Label**：單一家族自我貼標只會複製軸對齊切分的偏誤且委員會 `std` 缺乏鑑別力；先導入異質架構產生正交誤差與真正有意義的跨家族分歧度，既可立即吃下 Ensemble 紅利，也是未來做跨家族蒸餾的必要前提。
+- **P4 嚴格精簡開發紀律（避免重演 110 模型掃描）**：
+  1. 每個新家族**只先用單一乾淨配置**跑完 `View A` / `VA_SM` / `View C` 驗證（不在探索 Gate 內嵌多組超參數或權重網格）；
+  2. 所有上游 OOF、特征視圖與已訓練 checkpoint 明確快取重用；
+  3. 目標依序建立三大異質家族：
+     - **LightGBM 底座**：鎖定已實證的 P3 `VA 1.31593 / VC 1.63430 / LB 1.59451`。
+     - **CatBoost (`loss_function='MAE'`)**：對稱樹原生處理 `Schedule` / `climate_region` 與對稱冷季邊界。
+     - **XGBoost (`objective='reg:absoluteerror'`)**：Depth-wise 生長與正則葉節點切分互補 leaf-wise LightGBM。
+     - **PyTorch 時序神經網路（1D-CNN / GRU，L1 Loss）**：直接以連續窗口與 Episode 序列學習建物 RC 散熱與 `< 2°F` 連續外推，重點補強樹模型在 **`inactive` 滑行室溫**與極寒區的弱點。
+- **分目標最佳融合與後處理**：於一致之 `View A + VA_SM + View C` OOF 上做 L1 非負 simplex 融合、重校準 Kalman Anchor 參數 `(λ_act, λ_flt)` 與風扇雙峰 `0.25m` 後處理。
+
+---
+
+### ⏭️ P5（P4 完成後評估）｜跨家族 Ensemble → Student Pseudo-Labeling
+
+- 若 `P4` 跨家族 Ensemble 相較單家族有明顯誤差多樣性，才由 **P4 Cross-Family Ensemble Teacher** 產出高品質偽標籤與跨家族 `std_Q4`，只跑 **1 組精簡排程** 檢驗跨家族蒸餾紅利；
+- **強制結構防護**：對 `heating_energy`（與 `fan_energy`）的 pseudo-label 僅餵給 **`nohh` 對稱模型或純時序神經網路**並保留 Empirical Bayes 路由，嚴禁直接餵給未受保護的 `with_hh` 樹模型以免重演 `VA_SM` 崩潰。
