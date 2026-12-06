@@ -16,7 +16,7 @@
     - **Stage 3 All-4 Champion Direct**：View A **`1.35608`** / View C **`1.65907`**（+Kalman **`1.64682`**）— 已實測 **Kaggle Public LB `1.68806`**（較 `1.84887` 暴降 **`-0.16081`**）
     - **P2.5 Episode / Cycle-Reset Champion**：View A **`1.32790`** / View C Direct **`1.64680`** / View C + Kalman(`λ=0.25`) **`1.63682`**（實測 **Direct `1.65101`**、**Kalman `1.61464`**）。
     - **P3 Kalman v2 + Cold-Season Symmetry Champion（無單家族 pseudo）**：View A **`1.31593`** / `VA_SM` **`1.39942`** / View C **`1.63430`**（Audit B `heating` 落差由 `-42.00%` 砍半至 `-21.31%`、`fan` `-8.80% → -4.48%`；已實測 **Kaggle Public LB `1.59451`**，Ref `59429454`，較 P2.5 Kalman 再降 **`-0.02013` 正式突破 `1.60`**）。
-    - **P4 Cross-Family Ensemble（LGBM P3 + CatBoost + XGBoost + PyTorch Seq）**：**View A `1.31169` (`-0.00424`)** / **`VA_SM 1.39711` (`-0.00231`)** / **View C `1.61824` (`-0.01606`)** — 三視角全勝 P3；已驗證匯出 [submissions/p4_cross_family_ensemble_champion.csv](../submissions/p4_cross_family_ensemble_champion.csv)（Kaggle LB 待使用者確認後提交）。
+    - **P4 Cross-Family Ensemble（LGBM P3 + CatBoost + XGBoost + PyTorch Seq）**：**View A `1.31169` (`-0.00424`)** / **`VA_SM 1.39711` (`-0.00231`)** / **View C `1.61824` (`-0.01606`)** — 三視角全勝 P3；已實測 **Kaggle Public LB `1.58583`**（Ref `59438313`，較 P3 `1.59451` 再降 **`-0.00868`**）。
   - **Kaggle Leaderboard 推進軌跡**：
     1. `lightgbm_baseline.csv`（11 特徵、9 月驗證）：**`2.15367`**
     2. `lightgbm_hvac_all.csv`（18 特徵、全量 300 樹）：**`2.11229`**（`-0.04138`）
@@ -31,6 +31,7 @@
     11. `lightgbm_dag_p25_episode_champion_direct.csv`（P2.5 Episode-Reset L1+L2 `hard_ep_reset` Direct，Ref `59417613`）：**`1.65101`**（**`-0.03705`**）
     12. `lightgbm_dag_p25_episode_champion_kalman.csv`（P2.5 Episode-Reset + Kalman Anchor `λ=0.25`，Ref `59417617`）：**`1.61464`**（較 P2.5 Direct 再降 **`-0.03637`**）
     13. **`lightgbm_p3_kalman_champion.csv`**（P3 Wave 1–2 Kalman v2 + EB 冷季對稱 + Refreshed Fan，Ref `59429454`）：**`1.59451`**（較 P2.5 Kalman 再降 **`-0.02013`**、累計較初期基線 `2.15367` 下降 **`-0.55916` / `-26.0%`**）
+    14. **`p4_cross_family_ensemble_champion.csv`**（P4 Cross-Family Ensemble：LGBM P3 + CatBoost + XGBoost + PyTorch Seq + Kalman v2 重錨定，Ref `59438313`）：**`1.58583`**（較 P3 再降 **`-0.00868`**、累計較初期基線 `2.15367` 下降 **`-0.56784` / `-26.4%`**）
 
 ---
 
@@ -100,7 +101,7 @@
 
 ---
 
-### ✅ P4（已完成本地三視角超越，待測 LB）｜精簡版跨家族異質模型與 Per-Target Ensemble（CatBoost + XGBoost + PyTorch）
+### ✅ P4（已完成並實測 LB `1.58583`）｜精簡版跨家族異質模型與 Per-Target Ensemble（CatBoost + XGBoost + PyTorch）
 
 - [x] **跨機精簡單一配置完成三大異質家族（`ws1/2/3/8/9/10`）**（[P4 實驗紀錄](experiments/2026-12-06-p4-cross-family-ensemble.md)、[src/p4_features.py](../src/p4_features.py)、[src/p4_gbdt_models.py](../src/p4_gbdt_models.py)、[src/p4_pytorch_seq.py](../src/p4_pytorch_seq.py)、[src/p4_ensemble.py](../src/p4_ensemble.py)）：
   - **CatBoost (`loss_function='MAE'`)**：`heating VC 0.08292`（Audit B `-20.55%`）、`fan Audit B +0.04%`（幾乎零冷季偏差）。
@@ -111,7 +112,7 @@
   - `cooling_energy`（`0.75 × XGBoost + 0.25 × PyTorch @ tau=0.45`）：**`0.41871 / 0.41984 / 2.69122`**（**`-0.01277 VA / -0.01164 VASM / -0.07107 VC`**）；
   - `heating_energy`：嚴格把關保留 `LGBM P3 EB_K150_tau40`（`2.08730 / 2.28441 / 0.08422`, Audit B `-21.31%`, `<2°F 9.5321`）；
   - `fan_energy`（同基準 S3 `0.25 LGBM + 0.25 XGBoost + 0.50 PyTorch` + 50% Rollout, `0.25m` 刻度）：**`2.48474 / 2.66541 / 3.44992`**（`-0.00603 VA / -0.00267 VASM / -0.00114 VC`, Audit B `-4.48%`）；
-  - 已驗證匯出 [submissions/p4_cross_family_ensemble_champion.csv](../submissions/p4_cross_family_ensemble_champion.csv)（`883,201` 行、`0 NaN`、`tick_err=0.0`），待使用者確認是否上傳 Kaggle 測 LB。
+  - 提交 [submissions/p4_cross_family_ensemble_champion.csv](../submissions/p4_cross_family_ensemble_champion.csv)（`883,201` 行、`0 NaN`、`tick_err=0.0`，Ref **`59438313`**），實測 **Kaggle Public LB `1.58583`**（較 P3 `1.59451` 再降 **`-0.00868`**）。
 
 ---
 

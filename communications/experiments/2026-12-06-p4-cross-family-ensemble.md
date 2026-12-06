@@ -132,13 +132,13 @@
      --n-jobs 32
    ```
 3. **驗證過之產出檔案**：
-   - 提交檔（`37M`）：[submissions/p4_cross_family_ensemble_champion.csv](../../submissions/p4_cross_family_ensemble_champion.csv) — 共 `883,201` 行、`0` `NaN`、`id` 與 `sample_submission.csv` 完全一致；四目標統計 `indoor_temperature`: `min=57.634924, max=84.514817, mean=70.01676`；`cooling_energy`: `min=0.0, max=51.446790, mean=0.64269, frac0=0.9369`；`heating_energy`: `min=0.0, max=55.347534, mean=1.97335, frac0=0.7284`；`fan_energy`: `min=0.0, max=30.0, mean=5.37972, frac0=0.3741, tick_err=0.0`。
+   - 提交檔（`37M`）：[submissions/p4_cross_family_ensemble_champion.csv](../../submissions/p4_cross_family_ensemble_champion.csv) — 共 `883,201` 行、`0` `NaN`、`id` 與 `sample_submission.csv` 完全一致；四目標統計 `indoor_temperature`: `min=57.634924, max=84.514817, mean=70.01676`；`cooling_energy`: `min=0.0, max=51.446790, mean=0.64269, frac0=0.9369`；`heating_energy`: `min=0.0, max=55.347534, mean=1.97335, frac0=0.7284`；`fan_energy`: `min=0.0, max=30.0, mean=5.37972, frac0=0.3741, tick_err=0.0`（**Kaggle Ref `59438313`, Public LB `1.58583`**，較 P3 `1.59451` 再降 **`-0.00868`**、累計較初始基線 `2.15367` 下降 **`-0.56784` / `-26.4%`**）。
    - Scratch OOF／中繼檔（`scratch/p4_work/`）：9 份各家族非 smoke OOF 與摘要 JSON、`kal_v2_boosters/`（24 個 `.txt`）、`p4_ensemble_oof.npz` 與 `p4_ensemble_summary.json`。
 
 ---
 
 ## 6. 限制與後續步驟
 
-1. **Kaggle Public LB 尚待實際驗證**：本紀錄完成時已匯出並通過本地三視角與格式檢驗，尚未送出 Kaggle CLI 提交（保留待使用者確認；`2026-12-06` 當日剩餘 `2` 次提交額度）。
+1. **Kaggle Public LB 已實測驗證突破 `1.59`**：Submission Ref **`59438313`** 實測 **Public LB `1.58583`**（較 P3 `1.59451` 再降 **`-0.00868`**；`2026-12-06` 當日剩餘 `1` 次提交額度）。
 2. **`p25_champion_oof` 之 `VA_SM` 結構差異備忘**：上游 `p25_champion_oof.npz`（Direct 室溫）與 `rollout_float_cont_ep_reset.npz`（`50%` 閉環風扇）建立於 P3 `VA_SM` 開發前，於 `VA_SM` 比對時沿用 `VA` 列作為基準（本實驗已藉由為 `CatBoost / XGBoost / PyTorch` 全數補齊獨立真實 `VA_SM` 5-fold 並對 `fan_energy` 採同基準 S3 + 50% Rollout 修正比較偏差）。
 3. **`heating_energy` 跨家族貢獻保留給 P5 評估**：`heating_energy` 因 `VA` 嚴格非退化門檻保留 `LGBM P3 EB_K150`，未來如測試 P5（以 **P4 Ensemble** 作為強教師產出含 `q4_cross_std` 權重之偽標籤），需遵循無 `household_id` 防護，僅將偽標籤餵給 `nohh` 對稱分支或純時序 PyTorch 模型驗證是否能同時改善 `heating` CV 與 Audit B。
