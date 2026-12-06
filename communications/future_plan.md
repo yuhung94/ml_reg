@@ -7,7 +7,7 @@
     - Stage 1 路由 `routed_core_col08`：View A **`1.55729`** / View C **`1.77140`**
     - Stage 2A/2B (`s2_champion_oof.npz`)：View A **`1.43421`** / View C **`1.69976`**
     - **Stage 3 All-4 Champion Direct**：View A **`1.35608`** / View C **`1.65907`**（+Kalman **`1.64682`**）— 已實測 **Kaggle Public LB `1.68806`**（較 `1.84887` 暴降 **`-0.16081`**）
-    - **P2.5 Episode / Cycle-Reset Champion**：View A **`1.32790`** / View C Direct **`1.64680`** / View C + Kalman(`λ=0.25`) **`1.63682`**（四目標全數雙視角淨勝，已驗證匯出 Direct 與 Kalman 兩版待測 LB）。
+    - **P2.5 Episode / Cycle-Reset Champion**：View A **`1.32790`** / View C Direct **`1.64680`** / View C + Kalman(`λ=0.25`) **`1.63682`**（四目標全數雙視角淨勝；已實測 Kaggle Public LB：**Direct `1.65101`**、**Kalman `1.61464`**，較 Stage 3 Direct `1.68806` 再降 **`-0.07342`**）。
   - **Kaggle Leaderboard 推進軌跡**：
     1. `lightgbm_baseline.csv`（11 特徵、9 月驗證）：**`2.15367`**
     2. `lightgbm_hvac_all.csv`（18 特徵、全量 300 樹）：**`2.11229`**（`-0.04138`）
@@ -18,7 +18,9 @@
     7. `lightgbm_v3_q4_doy_reg_region_load_5fold_taes.csv`（P0 FE v3 補缺+Q4畫像+正則化，含 `doy`）：**`1.90012`**（`-0.01655`）
     8. `lightgbm_v2_nodoy_reg_region_load_5fold_taes.csv`（P0 去 `dayofyear` + `col0.8/sub0.8`）：**`1.84887`**（**`-0.05125`**）
     9. `lightgbm_v3_clim_q4_nodoy_reg_region_load_5fold_taes.csv`（P0 完整 FE v3 去 `doy`）：**`1.84985`**（留作 P4 多樣性候選）
-    10. **`lightgbm_dag_p2_stage3_champion_direct.csv`**（Stage 3 DAG-A + P2 Huber `linear_tree` + 無 ID 暖氣閘門 + 風扇物理殘差雙峰 `0.25m`）：**`1.68806`**（**`-0.16081`**，累計 **`-0.46561`**）
+    10. `lightgbm_dag_p2_stage3_champion_direct.csv`（Stage 3 DAG-A + P2 Huber `linear_tree` + 無 ID 暖氣閘門 + 風扇物理殘差雙峰 `0.25m`）：**`1.68806`**（**`-0.16081`**）
+    11. `lightgbm_dag_p25_episode_champion_direct.csv`（P2.5 Episode-Reset L1+L2 `hard_ep_reset` Direct，Ref `59417613`）：**`1.65101`**（**`-0.03705`**）
+    12. **`lightgbm_dag_p25_episode_champion_kalman.csv`**（P2.5 Episode-Reset + Kalman Anchor `λ=0.25`，Ref `59417617`）：**`1.61464`**（較 P2.5 Direct 再降 **`-0.03637`**、累計 **`-0.53903` / `-25.0%`**）
 
 ---
 

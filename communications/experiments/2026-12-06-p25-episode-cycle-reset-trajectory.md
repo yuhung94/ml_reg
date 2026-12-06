@@ -18,7 +18,9 @@
 - **進步幅度**：
   - 較先前鎖定最佳 `lightgbm_v2_nodoy_reg_region_load_5fold_taes.csv`（`1.84887`）**暴降 `-0.16081`**；
   - 較初期 LightGBM 基線（`2.15367`）累計已下降 **`-0.46561`**（降幅 `21.6%`）。
-- 備註：本次提交後本日 Kaggle 提交配額已用盡（`0 submissions remaining today`），後續生成的 P2.5 提交檔先於本地完成完整驗證匯出，留待下次配額恢復後提交。
+- **備註**：`59401488` 提交後 2026-12-05 UTC 當日配額用盡；次日 UTC 配額重置後（`2026-12-06 01:54 UTC`），我們將 P2.5 Direct 與 P2.5 Kalman 兩版提交並取得正式實測 Public LB：
+  - **P2.5 Direct**（`submissions/lightgbm_dag_p25_episode_champion_direct.csv`, Ref `59417613`）：Public LB **`1.65101`**（較 Stage 3 Direct `1.68806` 再降 **`-0.03705`**、較 `v2_nodoy_reg` `1.84887` 降 **`-0.19786`**）。
+  - **P2.5 + Kalman Anchor (`λ=0.25`)**（`submissions/lightgbm_dag_p25_episode_champion_kalman.csv`, Ref `59417617`）：Public LB **`1.61464`**（較 P2.5 Direct 再降 **`-0.03637`**、較 Stage 3 Direct 降 **`-0.07342`**、較 `v2_nodoy_reg` 降 **`-0.23423`**、較初始基線 `2.15367` 累計下降 **`-0.53903`（`-25.0%`）**），實證 View C 預判之 Direct < Kalman 與 Episode-Reset 物理改善皆完全轉換為測試集真實收益。
 
 ---
 
@@ -82,7 +84,7 @@
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | Stage 3 Champion（LB **`1.68806`**） | `0.87358` | `0.43489` | `2.09546` | `2.50290` | **`1.35608`** | `0.97981` | `2.79005` | `0.08486` | `3.46081` | **`1.65907`** | **`1.64682`** |
 | **P2.5 Layer 1（純週期重置特徵）** | `0.84494` | `0.43480` | `2.08342` | `2.50290`\* | `1.34220` | `0.96232` | `2.78324` | `0.08460` | `3.46081`\* | `1.65066` | — |
-| **P2.5 Champion（L1 + L2 閉環滾動）** | **`0.81426`** | **`0.43148`** | **`2.08270`** | **`2.49678`** | **`1.32790`** | **`0.96488`** | **`2.76229`** | **`0.08457`** | **`3.45740`** | **`1.64680`** | **`1.63682`** |
+| **P2.5 Champion（L1 + L2 閉環滾動，LB Direct `1.65101` / Kalman `1.61464`）** | **`0.81426`** | **`0.43148`** | **`2.08270`** | **`2.49678`** | **`1.32790`** | **`0.96488`** | **`2.76229`** | **`0.08457`** | **`3.45740`** | **`1.64680`** | **`1.63682`** |
 | **相對 Stage 3 Champion 淨改善** | **`-0.05932`** | **`-0.00341`** | **`-0.01276`** | **`-0.00612`** | **`-0.02818`** | **`-0.01493`** | **`-0.02776`** | **`-0.00029`** | **`-0.00341`** | **`-0.01227`** | **`-0.01000`** |
 
 <sub>\*註：Layer 1 下游 `stage3_fan_ep` 雖進一步拉高邊界分類器 AUC（`pos` `0.93359 / 0.92708`、`sat30` `0.98068` VA），但單純靜態樹模型融入時於 View C 略增（最佳權重 `fan_ep_030` VA `2.50270` / VC `3.47089`），經嚴格雙視角把關不採用；最後由 `mix50_float_cont_ep_reset_d25_e70` 閉環軌跡融合達成雙視角淨勝（`2.49678 / 3.45740`）。</sub>
@@ -116,9 +118,12 @@
   3. Wave 1（同步至 `ws1/3/4/6` 之 `/var/tmp/b13902103/ml_reg_p25_in` 並設定 `OMP_NUM_THREADS=<n_jobs> OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1`）：分別於 `ws1` (`p25_in_ep_col08`, `p25_in_ep_dr_med`)、`ws2` (`p25_cool_ep_col08`)、`ws3` (`p25_cool_ep_col07`)、`ws4` (`p25_heat_ep_col07`)、`ws6` (`p25_heat_ep_lt_huber`) 執行 `--mode stage2_ep`。
   4. Wave 2：於 `ws1` 執行 `--mode stage3_fan_ep`，於 `ws2` / `ws3` 執行 `--mode rollout --reset-mode hard_ep_reset` 與 `float_cont_ep_reset`。
   5. Wave 3（`ws2`）：`OMP_NUM_THREADS=40 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/python src/p25_episode_trajectory.py --mode assemble --n-jobs 40`
-- **已驗證匯出提交檔（尚未自動上傳 Kaggle）**：
-  - [lightgbm_dag_p25_episode_champion_direct.csv](../../submissions/lightgbm_dag_p25_episode_champion_direct.csv)（`26.57 MB`, `883,201` 行；mean `70.04790 / 0.66624 / 1.65842 / 5.22649`，`fan` 嚴格符合 `0.25m` 刻度）
-  - [lightgbm_dag_p25_episode_champion_kalman.csv](../../submissions/lightgbm_dag_p25_episode_champion_kalman.csv)（`33.81 MB`, `883,201` 行；室溫換為 Kalman `λ=0.25` 均值 `70.04779`，其餘三項相同）
+  6. Kaggle 雙版提交（`2026-12-06 01:54 UTC`，剩餘配額 `3` 次）：
+     - `kaggle competitions submit -c ntu-115-1-ml-learning-tech-reg-game -f submissions/lightgbm_dag_p25_episode_champion_direct.csv ...`（Ref `59417613`, LB **`1.65101`**）
+     - `kaggle competitions submit -c ntu-115-1-ml-learning-tech-reg-game -f submissions/lightgbm_dag_p25_episode_champion_kalman.csv ...`（Ref `59417617`, LB **`1.61464`**）
+- **已驗證匯出與實測提交檔**：
+  - [lightgbm_dag_p25_episode_champion_direct.csv](../../submissions/lightgbm_dag_p25_episode_champion_direct.csv)（`26.57 MB`, `883,201` 行；Ref `59417613`, **Public LB `1.65101`**；mean `70.04790 / 0.66624 / 1.65842 / 5.22649`，`fan` 嚴格符合 `0.25m` 刻度）
+  - [lightgbm_dag_p25_episode_champion_kalman.csv](../../submissions/lightgbm_dag_p25_episode_champion_kalman.csv)（`33.81 MB`, `883,201` 行；Ref `59417617`, **Public LB `1.61464`**；室溫換為 Kalman `λ=0.25` 均值 `70.04779`，其餘三項相同）
 - **暫存模型產物（`ws2` 本機 `scratch/p25_work/`）**：`p25_champion_oof.npz`、`p25_kalman_preds.npz`、`p25_champion_summary.json` 及各消融 OOF。
 
 ## 6. 限制與未竟之處
