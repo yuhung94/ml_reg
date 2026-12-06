@@ -1,6 +1,13 @@
 # 後續優化路線圖（Future Plan）
 
 - **制定日期**：2026-12-05（最近更新：2026-12-06）
+
+## 視覺化路線圖總覽
+
+![HVAC 競賽優化路線圖（P0 → P5）](figures/future_plan_roadmap.png)
+
+<sub>圖表由 [src/plot_roadmap.py](../src/plot_roadmap.py) 自動產生，整理 P0–P3 已落地工作、P3 Wave 3 退回決策，以及後續 P4 / P5 主軸與實測 Public LB 推進軌跡。</sub>
+
 - **目前最佳成績**：
   - 鎖定基準（`master`）：P0 `v2_nodoy_reg` View A `1.57458` / View C `1.77832`（實測 **LB `1.84887`**）；P1 `p1_calib_core_col07` View A `1.50558` / View C `1.77204`。
   - **實驗分支 `exp/hvac-dag-p2` 最新推進**：
