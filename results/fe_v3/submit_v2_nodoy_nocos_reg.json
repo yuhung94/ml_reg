@@ -1,0 +1,290 @@
+{
+  "mode": "submit",
+  "name": "v2_nodoy_nocos_reg",
+  "n_features": 61,
+  "features": [
+    "household_id",
+    "Schedule",
+    "Indoor_CoolSetpoint",
+    "Indoor_HeatSetpoint",
+    "Outdoor_Temperature",
+    "Outdoor_Humidity",
+    "hour",
+    "dayofweek",
+    "cool_delta",
+    "heat_delta",
+    "deadband",
+    "cool_sp_change",
+    "heat_sp_change",
+    "cool_delta_2h",
+    "cool_delta_4h",
+    "heat_delta_2h",
+    "heat_delta_4h",
+    "outdoor_6h_mean",
+    "outdoor_12h_mean",
+    "outdoor_24h_mean",
+    "outdoor_72h_mean",
+    "outdoor_24h_std",
+    "outdoor_24h_min",
+    "outdoor_24h_max",
+    "cool_delta_6h",
+    "heat_delta_6h",
+    "cool_delta_12h",
+    "heat_delta_12h",
+    "cool_delta_24h",
+    "heat_delta_24h",
+    "outdoor_diff_1h",
+    "outdoor_diff_3h",
+    "hour_sin",
+    "hour_cos",
+    "hh_peak_utc_hour",
+    "local_solar_hour",
+    "local_solar_sin",
+    "local_solar_cos",
+    "cool_sp_chg_1h",
+    "heat_sp_chg_1h",
+    "cool_sp_chg_2h",
+    "heat_sp_chg_2h",
+    "cool_sp_chg_4h",
+    "heat_sp_chg_4h",
+    "schedule_changed",
+    "steps_since_sp_change",
+    "cool_sp_lead_1",
+    "heat_sp_lead_1",
+    "cool_sp_lead_2",
+    "heat_sp_lead_2",
+    "outdoor_lead_2",
+    "outdoor_lead_4",
+    "hh_cool_sp_mean",
+    "hh_heat_sp_mean",
+    "hh_deadband_med",
+    "hh_cool_sp_std",
+    "hh_heat_sp_std",
+    "hh_outdoor_mean",
+    "cool_sp_rel_hh",
+    "heat_sp_rel_hh",
+    "outdoor_rel_hh"
+  ],
+  "recipe": {
+    "impute": false,
+    "climate": false,
+    "hhprof": "combined",
+    "keep_doy": false,
+    "drop": [
+      "doy_cos"
+    ]
+  },
+  "reg_params": {
+    "colsample_bytree": 0.8,
+    "subsample": 0.8,
+    "subsample_freq": 1
+  },
+  "n_jobs": 64,
+  "total_elapsed_sec": 611.37,
+  "imp_stats": {
+    "train_temp_before": 1057,
+    "train_hum_before": 1057,
+    "test_temp_before": 720,
+    "test_hum_before": 720,
+    "train_temp_after": 337,
+    "train_temp_repaired": 720,
+    "train_hum_after": 337,
+    "train_hum_repaired": 720,
+    "test_temp_after": 48,
+    "test_temp_repaired": 672,
+    "test_hum_after": 48,
+    "test_hum_repaired": 672
+  },
+  "fixed300": null,
+  "taes": {
+    "view_a": {
+      "scheme": "v2_nodoy_nocos_reg",
+      "mode": "va_taes",
+      "elapsed_sec": 502.3,
+      "pooled": {
+        "indoor_temperature": 0.94324,
+        "cooling_energy": 0.58764,
+        "heating_energy": 2.33743,
+        "fan_energy": 3.06466,
+        "weighted_mae": 1.57524
+      },
+      "fold_weighted_maes": [
+        1.85975,
+        1.68744,
+        1.48294,
+        1.49802,
+        1.31847
+      ],
+      "fold_mean": 1.56932,
+      "fold_std_ddof0": 0.18643,
+      "fold_min": 1.31847,
+      "fold_max": 1.85975,
+      "fold_range": 0.54129,
+      "fold_target_maes": {
+        "indoor_temperature": [
+          1.03982,
+          0.82854,
+          0.91906,
+          0.90728,
+          1.02493
+        ],
+        "cooling_energy": [
+          0.58746,
+          0.56957,
+          0.45227,
+          0.5331,
+          0.81702
+        ],
+        "heating_energy": [
+          2.28433,
+          2.77577,
+          2.40597,
+          2.40709,
+          1.7687
+        ],
+        "fan_energy": [
+          4.34733,
+          3.43477,
+          2.71832,
+          2.73532,
+          1.95675
+        ]
+      },
+      "best_iters": {
+        "indoor_temperature": {
+          "per_fold": [
+            803,
+            681,
+            1031,
+            842,
+            1410
+          ],
+          "mean": 953.4,
+          "std_ddof0": 254.46,
+          "min": 681,
+          "max": 1410
+        },
+        "cooling_energy": {
+          "per_fold": [
+            400,
+            400,
+            400,
+            400,
+            400
+          ],
+          "mean": 400.0,
+          "std_ddof0": 0.0,
+          "min": 400,
+          "max": 400
+        },
+        "heating_energy": {
+          "per_fold": [
+            644,
+            404,
+            439,
+            334,
+            925
+          ],
+          "mean": 549.2,
+          "std_ddof0": 214.36,
+          "min": 334,
+          "max": 925
+        },
+        "fan_energy": {
+          "per_fold": [
+            124,
+            134,
+            1999,
+            1067,
+            94
+          ],
+          "mean": 683.6,
+          "std_ddof0": 753.67,
+          "min": 94,
+          "max": 1999
+        }
+      }
+    },
+    "view_c": {
+      "scheme": "v2_nodoy_nocos_reg",
+      "mode": "vc_taes",
+      "elapsed_sec": 103.15,
+      "pooled": {
+        "indoor_temperature": 0.97661,
+        "cooling_energy": 3.16027,
+        "heating_energy": 0.08729,
+        "fan_energy": 3.80567,
+        "weighted_mae": 1.80129
+      },
+      "fold_weighted_maes": [
+        1.80129
+      ],
+      "fold_mean": 1.80129,
+      "fold_std_ddof0": 0.0,
+      "fold_min": 1.80129,
+      "fold_max": 1.80129,
+      "fold_range": 0.0,
+      "fold_target_maes": {
+        "indoor_temperature": [
+          0.97661
+        ],
+        "cooling_energy": [
+          3.16027
+        ],
+        "heating_energy": [
+          0.08729
+        ],
+        "fan_energy": [
+          3.80567
+        ]
+      },
+      "best_iters": {
+        "indoor_temperature": {
+          "per_fold": [
+            2000
+          ],
+          "mean": 2000.0,
+          "std_ddof0": 0.0,
+          "min": 2000,
+          "max": 2000
+        },
+        "cooling_energy": {
+          "per_fold": [
+            400
+          ],
+          "mean": 400.0,
+          "std_ddof0": 0.0,
+          "min": 400,
+          "max": 400
+        },
+        "heating_energy": {
+          "per_fold": [
+            1
+          ],
+          "mean": 1.0,
+          "std_ddof0": 0.0,
+          "min": 1,
+          "max": 1
+        },
+        "fan_energy": {
+          "per_fold": [
+            1093
+          ],
+          "mean": 1093.0,
+          "std_ddof0": 0.0,
+          "min": 1093,
+          "max": 1093
+        }
+      }
+    }
+  },
+  "submission_path": "/var/tmp/b13902103/ml_reg/submissions/lightgbm_v2_nodoy_nocos_reg_region_load_5fold_taes.csv",
+  "submission_bytes": 71644924,
+  "test_pred_means": {
+    "indoor_temperature": 70.21088,
+    "cooling_energy": 0.86232,
+    "heating_energy": 1.40037,
+    "fan_energy": 4.86942
+  },
+  "test_comparisons": {}
+}

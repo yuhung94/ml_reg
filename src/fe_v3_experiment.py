@@ -158,6 +158,7 @@ def assemble_recipe(
     climate: bool,
     hhprof: str,
     keep_doy: bool,
+    drop: tuple[str, ...] = (),
 ) -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:
     """Select and slice (x_train, x_test, cols) for a given FE v3 configuration."""
     base_df = store["x_imp"] if impute else store["x_raw"]
@@ -180,6 +181,10 @@ def assemble_recipe(
 
     if not keep_doy:
         base_cols = [c for c in base_cols if c != "dayofyear"]
+    missing = [c for c in drop if c not in base_cols]
+    if missing:
+        raise ValueError(f"--drop columns not in feature set: {missing}")
+    base_cols = [c for c in base_cols if c not in drop]
 
     if climate:
         extra_parts.append(store["climate_df"])
@@ -617,6 +622,7 @@ def main() -> None:
     parser.add_argument("--colsample", type=float, default=1.0)
     parser.add_argument("--subsample", type=float, default=1.0)
     parser.add_argument("--subsample-freq", type=int, default=0)
+    parser.add_argument("--drop", type=str, default="", help="Comma-separated base feature columns to drop.")
     parser.add_argument("--run-fixed300", action="store_true")
     parser.add_argument("--out-json", type=str, default=None)
     args = parser.parse_args()
@@ -668,6 +674,7 @@ def main() -> None:
             "climate": bool(args.climate),
             "hhprof": args.hhprof,
             "keep_doy": bool(args.doy),
+            "drop": tuple(c for c in args.drop.split(",") if c),
         }
         run_submit(
             name=args.name,

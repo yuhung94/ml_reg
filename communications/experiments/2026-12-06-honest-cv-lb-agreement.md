@@ -52,7 +52,7 @@
 | `v3_q4_doy_reg` | 63 | 天氣補缺、Q4 住戶畫像、含 `dayofyear`，加正則化 | 1.90012 |
 | `v2_nodoy_reg` | 62 | v2 去掉 `dayofyear`，加正則化（目前鎖定的底座） | 1.84887 |
 | `v3_clim_q4_nodoy_reg` | 65 | 天氣補缺、氣候區與 MDS、Q4 住戶畫像、去掉 `dayofyear`，加正則化 | 1.84985 |
-| `v2_nodoy_nocos_reg` | 61 | `v2_nodoy_reg` 再去掉 `doy_cos`（新消融，沒有 LB） | — |
+| `v2_nodoy_nocos_reg` | 61 | `v2_nodoy_reg` 再去掉 `doy_cos`（新消融，見追加） | 1.85682 |
 
 檢查：`A_val` 重現了舊紀錄的分數（`1.57775 / 1.56116 / 1.57458 / 1.57596`），因此兩種早停模式可以直接比較。
 
@@ -79,7 +79,7 @@ python src/honest_cv.py report --out-dir results/honest_cv
 | v3_q4_doy_reg | 1.90012 | 1.56116 | 1.59293 | 1.53894 | 1.54367 | 1.76837 | 1.76051 |
 | v2_nodoy_reg | 1.84887 | 1.57458 | 1.60442 | 1.56274 | 1.63740 | 1.77832 | 1.77736 |
 | v3_clim_q4_nodoy_reg | 1.84985 | 1.57596 | 1.59260 | 1.55618 | 1.61436 | 1.78607 | 1.78434 |
-| v2_nodoy_nocos_reg | — | 1.57524 | 1.60198 | 1.54563 | 1.54368 | 1.80129 | 1.78815 |
+| v2_nodoy_nocos_reg | 1.85682 | 1.57524 | 1.60198 | 1.54563 | 1.54368 | 1.80129 | 1.78815 |
 
 ### 與 LB 的一致性（6 組有 LB 的設定）
 
@@ -123,3 +123,44 @@ VA_SM 的上游沒有遮蔽（cooling 直接複製 View A，見審查 F3）。�
 1. 立即禁止 `dayofyear`、`id` 等日期單調特徵；對 `doy_cos` 用一次 LB 提交確認（`v2_nodoy_nocos_reg` 與 `v2_nodoy_reg` 對照）。
 2. 早停改為固定樹數，或至少使用內層集；不要再在評分 fold 上早停。heating 不可用 9 月早停。
 3. 決策時以 C（前向）為主、A_inner 為輔；任何 CV 改善小於約 0.01 一律視為雜訊；涉及日期或季節轉移的改動，只能以 LB 驗證。
+
+## 追加：`doy_cos` 消融的 LB 驗證
+
+- **目的**：用一次 LB 提交解開 `doy_cos` 消融在各視角間的矛盾（上方解讀第 5 點）。這是 P0 層級的單層 LightGBM 消融，不影響 P1–P4 鏈。
+- **程式**：在 [src/fe_v3_experiment.py](../../src/fe_v3_experiment.py) 加入 `--drop`（逗號分隔，從 base 特徵中移除指定欄位；欄位不存在時報錯）。其餘流程與 `v2_nodoy_reg` 原本的提交相同：View A `region_load` 5-fold TAES，test 預測取 5 個 fold 模型的平均，再跑 View C。
+- **指令**（ws8，Python 3.12.16、lightgbm 4.6.0，約 10 分鐘）：
+
+```bash
+OMP_NUM_THREADS=64 python src/fe_v3_experiment.py --mode submit --name v2_nodoy_nocos_reg \
+  --no-impute --hhprof combined --no-doy --drop doy_cos \
+  --colsample 0.8 --subsample 0.8 --subsample-freq 1 --n-jobs 64 \
+  --out-json results/fe_v3/submit_v2_nodoy_nocos_reg.json
+kaggle competitions submit -c ntu-115-1-ml-learning-tech-reg-game \
+  -f submissions/lightgbm_v2_nodoy_nocos_reg_region_load_5fold_taes.csv \
+  -m "P0 ablation: v2_nodoy_reg minus doy_cos (61 feats, VA 1.57524 / VC 1.80129)"
+```
+
+- **產出**：
+  - `submissions/lightgbm_v2_nodoy_nocos_reg_region_load_5fold_taes.csv`：883,200 列，欄位與 id 順序與 `sample_submission.csv` 一致，沒有缺值。
+  - [results/fe_v3/submit_v2_nodoy_nocos_reg.json](../../results/fe_v3/submit_v2_nodoy_nocos_reg.json)
+  - View A 1.57524、View C 1.80129，與 `honest_cv` 的 A_val、C_val 一致。
+- **Test 預測均值**（對照 `v2_nodoy_reg`）：
+  - indoor 70.211 對 70.018（偏暖 +0.19°F，方向與 `dayofyear` 造成的暖偏差相同）
+  - cooling 0.862 對 0.852
+  - heating 1.400 對 1.402
+  - fan 4.869 對 4.946
+- **結果**：Kaggle public LB **1.85682**（Ref `59448881`），比 `v2_nodoy_reg` 的 1.84887 差 **+0.00795**。**`doy_cos` 應保留。**
+- **各視角的方向判斷**（nocos − nodoy，正值代表該視角認為拿掉後變差；LB 為 +0.008）：
+
+| A_val | A_inner | B_val | B_inner | C_val | C_inner |
+|---|---|---|---|---|---|
+| +0.0007 | −0.0024 | −0.0171 | −0.0937 | +0.0230 | +0.0108 |
+
+  只有 View C 兩種模式都判對；A 近乎持平；B 大幅判錯，證實 B 對季節相位特徵的判斷不能代表 test。
+- **7 組有 LB 設定的 Spearman**：
+  - C_val、C_inner 各 0.786
+  - A_val 0.750
+  - B_val 0.643
+  - A_inner 0.536
+  - B_inner 0.393
+- **結論**：以 View C 為主要決策視角的建議更有根據。季節相關的特徵改動不採信 View B。

@@ -55,7 +55,7 @@
       "C_val": 1.78607
     },
     "v2_nodoy_nocos_reg": {
-      "LB": NaN,
+      "LB": 1.85682,
       "A_inner": 1.60198,
       "A_val": 1.57524,
       "B_inner": 1.54368,
@@ -66,40 +66,40 @@
   },
   "lb_agreement": {
     "A_inner": {
-      "n": 6,
-      "spearman": 0.657,
-      "kendall": 0.6,
-      "pearson": 0.961
-    },
-    "A_val": {
-      "n": 6,
-      "spearman": 0.829,
-      "kendall": 0.733,
+      "n": 7,
+      "spearman": 0.536,
+      "kendall": 0.429,
       "pearson": 0.958
     },
-    "B_inner": {
-      "n": 6,
-      "spearman": 0.486,
-      "kendall": 0.333,
-      "pearson": 0.781
-    },
-    "B_val": {
-      "n": 6,
-      "spearman": 0.771,
-      "kendall": 0.6,
+    "A_val": {
+      "n": 7,
+      "spearman": 0.75,
+      "kendall": 0.619,
       "pearson": 0.957
     },
+    "B_inner": {
+      "n": 7,
+      "spearman": 0.393,
+      "kendall": 0.238,
+      "pearson": 0.797
+    },
+    "B_val": {
+      "n": 7,
+      "spearman": 0.643,
+      "kendall": 0.429,
+      "pearson": 0.962
+    },
     "C_inner": {
-      "n": 6,
-      "spearman": 0.829,
-      "kendall": 0.733,
-      "pearson": 0.956
+      "n": 7,
+      "spearman": 0.786,
+      "kendall": 0.714,
+      "pearson": 0.958
     },
     "C_val": {
-      "n": 6,
-      "spearman": 0.829,
-      "kendall": 0.733,
-      "pearson": 0.973
+      "n": 7,
+      "spearman": 0.786,
+      "kendall": 0.714,
+      "pearson": 0.966
     }
   },
   "per_target": {

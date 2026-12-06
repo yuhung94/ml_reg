@@ -65,9 +65,9 @@ CONFIGS: dict[str, dict] = {
                      "params": REG, "lb": 1.84887},
     "v3_clim_q4_nodoy_reg": {"recipe": dict(impute=True, climate=True, hhprof="q4", keep_doy=False),
                              "params": REG, "lb": 1.84985},
-    # Not submitted: ablation of the remaining seasonal-phase feature in the locked base.
+    # Ablation of the remaining seasonal-phase feature in the locked base (Kaggle ref 59448881).
     "v2_nodoy_nocos_reg": {"recipe": dict(impute=False, climate=False, hhprof="combined", keep_doy=False),
-                           "drop": ["doy_cos"], "params": REG, "lb": None},
+                           "drop": ["doy_cos"], "params": REG, "lb": 1.85682},
 }
 
 
