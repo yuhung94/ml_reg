@@ -16,6 +16,7 @@
     - **Stage 3 All-4 Champion Direct**：View A **`1.35608`** / View C **`1.65907`**（+Kalman **`1.64682`**）— 已實測 **Kaggle Public LB `1.68806`**（較 `1.84887` 暴降 **`-0.16081`**）
     - **P2.5 Episode / Cycle-Reset Champion**：View A **`1.32790`** / View C Direct **`1.64680`** / View C + Kalman(`λ=0.25`) **`1.63682`**（實測 **Direct `1.65101`**、**Kalman `1.61464`**）。
     - **P3 Kalman v2 + Cold-Season Symmetry Champion（無單家族 pseudo）**：View A **`1.31593`** / `VA_SM` **`1.39942`** / View C **`1.63430`**（Audit B `heating` 落差由 `-42.00%` 砍半至 `-21.31%`、`fan` `-8.80% → -4.48%`；已實測 **Kaggle Public LB `1.59451`**，Ref `59429454`，較 P2.5 Kalman 再降 **`-0.02013` 正式突破 `1.60`**）。
+    - **P4 Cross-Family Ensemble（LGBM P3 + CatBoost + XGBoost + PyTorch Seq）**：**View A `1.31169` (`-0.00424`)** / **`VA_SM 1.39711` (`-0.00231`)** / **View C `1.61824` (`-0.01606`)** — 三視角全勝 P3；已驗證匯出 [submissions/p4_cross_family_ensemble_champion.csv](../submissions/p4_cross_family_ensemble_champion.csv)（Kaggle LB 待使用者確認後提交）。
   - **Kaggle Leaderboard 推進軌跡**：
     1. `lightgbm_baseline.csv`（11 特徵、9 月驗證）：**`2.15367`**
     2. `lightgbm_hvac_all.csv`（18 特徵、全量 300 樹）：**`2.11229`**（`-0.04138`）
@@ -99,22 +100,22 @@
 
 ---
 
-### 🔄 P4（當前主軸）｜精簡版跨家族異質模型與 Per-Target Ensemble（CatBoost + XGBoost + PyTorch）
+### ✅ P4（已完成本地三視角超越，待測 LB）｜精簡版跨家族異質模型與 Per-Target Ensemble（CatBoost + XGBoost + PyTorch）
 
-- **為何先 Ensemble 再決定 P5 Pseudo-Label**：單一家族自我貼標只會複製軸對齊切分的偏誤且委員會 `std` 缺乏鑑別力；先導入異質架構產生正交誤差與真正有意義的跨家族分歧度，既可立即吃下 Ensemble 紅利，也是未來做跨家族蒸餾的必要前提。
-- **P4 嚴格精簡開發紀律（避免重演 110 模型掃描）**：
-  1. 每個新家族**只先用單一乾淨配置**跑完 `View A` / `VA_SM` / `View C` 驗證（不在探索 Gate 內嵌多組超參數或權重網格）；
-  2. 所有上游 OOF、特征視圖與已訓練 checkpoint 明確快取重用；
-  3. 目標依序建立三大異質家族：
-     - **LightGBM 底座**：鎖定已實證的 P3 `VA 1.31593 / VC 1.63430 / LB 1.59451`。
-     - **CatBoost (`loss_function='MAE'`)**：對稱樹原生處理 `Schedule` / `climate_region` 與對稱冷季邊界。
-     - **XGBoost (`objective='reg:absoluteerror'`)**：Depth-wise 生長與正則葉節點切分互補 leaf-wise LightGBM。
-     - **PyTorch 時序神經網路（1D-CNN / GRU，L1 Loss）**：直接以連續窗口與 Episode 序列學習建物 RC 散熱與 `< 2°F` 連續外推，重點補強樹模型在 **`inactive` 滑行室溫**與極寒區的弱點。
-- **分目標最佳融合與後處理**：於一致之 `View A + VA_SM + View C` OOF 上做 L1 非負 simplex 融合、重校準 Kalman Anchor 參數 `(λ_act, λ_flt)` 與風扇雙峰 `0.25m` 後處理。
+- [x] **跨機精簡單一配置完成三大異質家族（`ws1/2/3/8/9/10`）**（[P4 實驗紀錄](experiments/2026-12-06-p4-cross-family-ensemble.md)、[src/p4_features.py](../src/p4_features.py)、[src/p4_gbdt_models.py](../src/p4_gbdt_models.py)、[src/p4_pytorch_seq.py](../src/p4_pytorch_seq.py)、[src/p4_ensemble.py](../src/p4_ensemble.py)）：
+  - **CatBoost (`loss_function='MAE'`)**：`heating VC 0.08292`（Audit B `-20.55%`）、`fan Audit B +0.04%`（幾乎零冷季偏差）。
+  - **XGBoost (`objective='reg:absoluteerror'`)**：強勢拿下 **`cooling 0.42029 / 2.71017`** 與 `heating VC 0.08201`、`indoor +Kal30 VC 0.93148`。
+  - **PyTorch 時序神經網路（Dilated 1D-CNN `d=1,2,4,8` + 2-layer Bi-GRU, L1 Loss, 完全無 ID/目標 lag）**：解決 `dead-softplus` 梯度凍結改採線性殘差錨點後，創下 **`heating Audit B -10.25%`**、強勢 `cooling VA 0.42951` 與 `fan VA_SM 2.89292`。
+- [x] **分目標 Cross-Family Ensemble 三視角全面勝出 P3（`VA 1.31169 / VA_SM 1.39711 / VC 1.61824`）**：
+  - `indoor_temperature`（`0.5 × LGBM_P3 + 0.5 × Kal_v2(0.8 P2.5_Dir + 0.2 PT_Raw) @ 0.35`）：**`0.78386 / 0.80795 / 0.93293`**（`-0.00118 VA / -0.00403 VC`）；
+  - `cooling_energy`（`0.75 × XGBoost + 0.25 × PyTorch @ tau=0.45`）：**`0.41871 / 0.41984 / 2.69122`**（**`-0.01277 VA / -0.01164 VASM / -0.07107 VC`**）；
+  - `heating_energy`：嚴格把關保留 `LGBM P3 EB_K150_tau40`（`2.08730 / 2.28441 / 0.08422`, Audit B `-21.31%`, `<2°F 9.5321`）；
+  - `fan_energy`（同基準 S3 `0.25 LGBM + 0.25 XGBoost + 0.50 PyTorch` + 50% Rollout, `0.25m` 刻度）：**`2.48474 / 2.66541 / 3.44992`**（`-0.00603 VA / -0.00267 VASM / -0.00114 VC`, Audit B `-4.48%`）；
+  - 已驗證匯出 [submissions/p4_cross_family_ensemble_champion.csv](../submissions/p4_cross_family_ensemble_champion.csv)（`883,201` 行、`0 NaN`、`tick_err=0.0`），待使用者確認是否上傳 Kaggle 測 LB。
 
 ---
 
-### ⏭️ P5（P4 完成後評估）｜跨家族 Ensemble → Student Pseudo-Labeling
+### ⏭️ P5（下一步候選）｜跨家族 Ensemble → Student Pseudo-Labeling
 
-- 若 `P4` 跨家族 Ensemble 相較單家族有明顯誤差多樣性，才由 **P4 Cross-Family Ensemble Teacher** 產出高品質偽標籤與跨家族 `std_Q4`，只跑 **1 組精簡排程** 檢驗跨家族蒸餾紅利；
+- **P4 跨家族誤差多樣性已達啟動門檻**：四家族於 Test Q4 整體分歧度雖因關機零值而使 `cool/heat` 中位數為 `0.0`，但在**實際啟動時段（`mean_te > 0.05`）**之標準差中位數／均值分別達 **`cooling 0.9516 / 1.3222`**、**`heating 1.0809 / 1.2974`**、**`fan 0.5116 / 0.6632`**、`indoor 0.2387 / 0.3357`，確實可作為 `P4 Cross-Family Ensemble Teacher` 之品質加權依據；
 - **強制結構防護**：對 `heating_energy`（與 `fan_energy`）的 pseudo-label 僅餵給 **`nohh` 對稱模型或純時序神經網路**並保留 Empirical Bayes 路由，嚴禁直接餵給未受保護的 `with_hh` 樹模型以免重演 `VA_SM` 崩潰。
