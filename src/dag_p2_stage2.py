@@ -19,6 +19,7 @@ try:
     from hvac_stage1_features import build_hvac_physics_groups, build_v2_nodoy_base
     from p1_two_stage import build_all_hh_group5_folds
     from stage1_ablation import compute_audit_b_test_gap
+    import es_policy
 except ImportError:
     from src.baseline import ROOT, TARGETS, WEIGHTS, scores
     from src.compare_viewa_splits import TAES_CFG
@@ -27,6 +28,7 @@ except ImportError:
     from src.hvac_stage1_features import build_hvac_physics_groups, build_v2_nodoy_base
     from src.p1_two_stage import build_all_hh_group5_folds
     from src.stage1_ablation import compute_audit_b_test_gap
+    from src import es_policy
 
 
 # Locked Stage 1 Champion (`routed_core_col08`) feature routing per target
@@ -984,16 +986,22 @@ def _eval_split_taes_flexible(
             y_val_s = train.loc[val_idx, target]
             m_val = y_val_s.notna()
             valid_val_idx = y_val_s.index[m_val]
+            # ES_MODE=val: legacy (scored fold). ES_MODE=inner: holdout from fit rows, then refit.
+            es_fit_idx, es_val_idx, keep = es_policy.es_rows(split_spec, f, valid_fit_idx, valid_val_idx)
+            sw_es = sw if (sw is None or keep is None) else sw[keep]
             # Keep eval_set strictly unweighted for honest Target-Aware Early Stopping!
             mdl.fit(
-                x_train_t.loc[valid_fit_idx],
-                y_fit.loc[valid_fit_idx],
-                sample_weight=sw,
-                eval_set=[(x_train_t.loc[valid_val_idx], y_val_s.loc[valid_val_idx])],
+                x_train_t.loc[es_fit_idx],
+                train.loc[es_fit_idx, target],
+                sample_weight=sw_es,
+                eval_set=[(x_train_t.loc[es_val_idx], train.loc[es_val_idx, target])],
                 eval_metric="l1",
                 callbacks=[lgb.early_stopping(es_rounds, verbose=False)],
             )
             best_iter = int(mdl.best_iteration_ or max_iter)
+            if keep is not None:
+                mdl.set_params(n_estimators=best_iter)
+                mdl.fit(x_train_t.loc[valid_fit_idx], y_fit.loc[valid_fit_idx], sample_weight=sw)
         else:
             mdl.fit(x_train_t.loc[valid_fit_idx], y_fit.loc[valid_fit_idx], sample_weight=sw)
             best_iter = int(max_iter)

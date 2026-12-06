@@ -17,12 +17,14 @@ try:
     from cv_stratified import build_stratified_view_a_folds, compute_climate_regions
     from hvac_stage1_features import build_v2_nodoy_base
     from stage1_ablation import compute_audit_b_test_gap
+    import es_policy
 except ImportError:
     from src.baseline import ROOT, TARGETS, WEIGHTS, scores
     from src.cv_eval import build_splits
     from src.cv_stratified import build_stratified_view_a_folds, compute_climate_regions
     from src.hvac_stage1_features import build_v2_nodoy_base
     from src.stage1_ablation import compute_audit_b_test_gap
+    from src import es_policy
 
 
 # Locked reference benchmarks for Stage 3 fan_energy comparisons
@@ -493,14 +495,18 @@ def _eval_stage3_split(
             random_state=42,
         )
         if es_rounds > 0:
+            es_fi, es_vi, keep = es_policy.es_rows(split_spec, f, fi, vi)
             mdl.fit(
-                x_tr.loc[fi],
-                y_obj_all[fi],
-                eval_set=[(x_tr.loc[vi], y_obj_all[vi])],
+                x_tr.loc[es_fi],
+                y_obj_all[es_fi],
+                eval_set=[(x_tr.loc[es_vi], y_obj_all[es_vi])],
                 eval_metric="l1",
                 callbacks=[lgb.early_stopping(es_rounds, verbose=False)],
             )
             best_iter = int(mdl.best_iteration_ or max_iter)
+            if keep is not None:
+                mdl.set_params(n_estimators=best_iter)
+                mdl.fit(x_tr.loc[fi], y_obj_all[fi])
         else:
             mdl.fit(x_tr.loc[fi], y_obj_all[fi])
             best_iter = int(max_iter)
@@ -581,13 +587,17 @@ def _fit_boundary_classifiers(
                     n_jobs=n_jobs,
                     random_state=42,
                 )
+                es_fi, es_vi, keep = es_policy.es_rows(sp, f, fi, vi)
                 clf.fit(
-                    xtr.loc[fi],
-                    yb_f,
-                    eval_set=[(xtr.loc[vi], yb_v)],
+                    xtr.loc[es_fi],
+                    pos_fn(y_fan[es_fi]).astype(np.int32),
+                    eval_set=[(xtr.loc[es_vi], pos_fn(y_fan[es_vi]).astype(np.int32))],
                     eval_metric="binary_logloss",
                     callbacks=[lgb.early_stopping(50, verbose=False)],
                 )
+                if keep is not None:
+                    clf.set_params(n_estimators=int(clf.best_iteration_ or 1000))
+                    clf.fit(xtr.loc[fi], yb_f)
                 oof_p.loc[val_idx] = np.clip(clf.predict_proba(xtr.loc[val_idx])[:, 1], 0.0, 1.0).astype(np.float32)
                 if xte is not None:
                     te_folds.append(np.clip(clf.predict_proba(xte)[:, 1], 0.0, 1.0).astype(np.float32))
