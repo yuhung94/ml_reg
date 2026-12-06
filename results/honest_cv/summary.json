@@ -1,0 +1,323 @@
+{
+  "wmae_table": {
+    "baseline": {
+      "LB": 2.15367,
+      "A_inner": 1.71928,
+      "A_val": 1.66804,
+      "B_inner": 1.71269,
+      "B_val": 1.7131,
+      "C_inner": 1.99453,
+      "C_val": 1.98423
+    },
+    "hvac_all": {
+      "LB": 2.1032,
+      "A_inner": 1.67362,
+      "A_val": 1.63781,
+      "B_inner": 1.6905,
+      "B_val": 1.65765,
+      "C_inner": 1.9279,
+      "C_val": 1.91732
+    },
+    "all_v2": {
+      "LB": 1.91667,
+      "A_inner": 1.59754,
+      "A_val": 1.57775,
+      "B_inner": 1.59771,
+      "B_val": 1.58691,
+      "C_inner": 1.85023,
+      "C_val": 1.81426
+    },
+    "v3_q4_doy_reg": {
+      "LB": 1.90012,
+      "A_inner": 1.59293,
+      "A_val": 1.56116,
+      "B_inner": 1.54367,
+      "B_val": 1.53894,
+      "C_inner": 1.76051,
+      "C_val": 1.76837
+    },
+    "v2_nodoy_reg": {
+      "LB": 1.84887,
+      "A_inner": 1.60442,
+      "A_val": 1.57458,
+      "B_inner": 1.6374,
+      "B_val": 1.56274,
+      "C_inner": 1.77736,
+      "C_val": 1.77832
+    },
+    "v3_clim_q4_nodoy_reg": {
+      "LB": 1.84985,
+      "A_inner": 1.5926,
+      "A_val": 1.57596,
+      "B_inner": 1.61436,
+      "B_val": 1.55618,
+      "C_inner": 1.78434,
+      "C_val": 1.78607
+    },
+    "v2_nodoy_nocos_reg": {
+      "LB": NaN,
+      "A_inner": 1.60198,
+      "A_val": 1.57524,
+      "B_inner": 1.54368,
+      "B_val": 1.54563,
+      "C_inner": 1.78815,
+      "C_val": 1.80129
+    }
+  },
+  "lb_agreement": {
+    "A_inner": {
+      "n": 6,
+      "spearman": 0.657,
+      "kendall": 0.6,
+      "pearson": 0.961
+    },
+    "A_val": {
+      "n": 6,
+      "spearman": 0.829,
+      "kendall": 0.733,
+      "pearson": 0.958
+    },
+    "B_inner": {
+      "n": 6,
+      "spearman": 0.486,
+      "kendall": 0.333,
+      "pearson": 0.781
+    },
+    "B_val": {
+      "n": 6,
+      "spearman": 0.771,
+      "kendall": 0.6,
+      "pearson": 0.957
+    },
+    "C_inner": {
+      "n": 6,
+      "spearman": 0.829,
+      "kendall": 0.733,
+      "pearson": 0.956
+    },
+    "C_val": {
+      "n": 6,
+      "spearman": 0.829,
+      "kendall": 0.733,
+      "pearson": 0.973
+    }
+  },
+  "per_target": {
+    "cooling_energy|A|inner": {
+      "all_v2": 0.56797,
+      "baseline": 0.6087,
+      "hvac_all": 0.59902,
+      "v2_nodoy_nocos_reg": 0.58764,
+      "v2_nodoy_reg": 0.57124,
+      "v3_clim_q4_nodoy_reg": 0.56462,
+      "v3_q4_doy_reg": 0.56061
+    },
+    "cooling_energy|A|val": {
+      "all_v2": 0.56797,
+      "baseline": 0.6087,
+      "hvac_all": 0.59902,
+      "v2_nodoy_nocos_reg": 0.58764,
+      "v2_nodoy_reg": 0.57124,
+      "v3_clim_q4_nodoy_reg": 0.56462,
+      "v3_q4_doy_reg": 0.56061
+    },
+    "cooling_energy|B|inner": {
+      "all_v2": 0.58863,
+      "baseline": 0.62683,
+      "hvac_all": 0.60935,
+      "v2_nodoy_nocos_reg": 0.58165,
+      "v2_nodoy_reg": 0.56926,
+      "v3_clim_q4_nodoy_reg": 0.57368,
+      "v3_q4_doy_reg": 0.56788
+    },
+    "cooling_energy|B|val": {
+      "all_v2": 0.58863,
+      "baseline": 0.62683,
+      "hvac_all": 0.60935,
+      "v2_nodoy_nocos_reg": 0.58165,
+      "v2_nodoy_reg": 0.56926,
+      "v3_clim_q4_nodoy_reg": 0.57368,
+      "v3_q4_doy_reg": 0.56788
+    },
+    "cooling_energy|C|inner": {
+      "all_v2": 3.10207,
+      "baseline": 3.35621,
+      "hvac_all": 3.25332,
+      "v2_nodoy_nocos_reg": 3.16027,
+      "v2_nodoy_reg": 3.13243,
+      "v3_clim_q4_nodoy_reg": 3.12624,
+      "v3_q4_doy_reg": 3.15691
+    },
+    "cooling_energy|C|val": {
+      "all_v2": 3.10207,
+      "baseline": 3.35621,
+      "hvac_all": 3.25332,
+      "v2_nodoy_nocos_reg": 3.16027,
+      "v2_nodoy_reg": 3.13243,
+      "v3_clim_q4_nodoy_reg": 3.12624,
+      "v3_q4_doy_reg": 3.15691
+    },
+    "fan_energy|A|inner": {
+      "all_v2": 3.23983,
+      "baseline": 3.20511,
+      "hvac_all": 3.19736,
+      "v2_nodoy_nocos_reg": 3.12982,
+      "v2_nodoy_reg": 3.19168,
+      "v3_clim_q4_nodoy_reg": 3.17816,
+      "v3_q4_doy_reg": 3.16831
+    },
+    "fan_energy|A|val": {
+      "all_v2": 3.17695,
+      "baseline": 3.096,
+      "hvac_all": 3.13558,
+      "v2_nodoy_nocos_reg": 3.06466,
+      "v2_nodoy_reg": 3.09851,
+      "v3_clim_q4_nodoy_reg": 3.1128,
+      "v3_q4_doy_reg": 3.10529
+    },
+    "fan_energy|B|inner": {
+      "all_v2": 3.18354,
+      "baseline": 3.20775,
+      "hvac_all": 3.21004,
+      "v2_nodoy_nocos_reg": 2.92473,
+      "v2_nodoy_reg": 3.22855,
+      "v3_clim_q4_nodoy_reg": 3.13788,
+      "v3_q4_doy_reg": 2.95574
+    },
+    "fan_energy|B|val": {
+      "all_v2": 3.18366,
+      "baseline": 3.23383,
+      "hvac_all": 3.20993,
+      "v2_nodoy_nocos_reg": 2.92346,
+      "v2_nodoy_reg": 3.1065,
+      "v3_clim_q4_nodoy_reg": 3.00697,
+      "v3_q4_doy_reg": 2.9739
+    },
+    "fan_energy|C|inner": {
+      "all_v2": 3.97723,
+      "baseline": 4.15708,
+      "hvac_all": 4.07104,
+      "v2_nodoy_nocos_reg": 3.73996,
+      "v2_nodoy_reg": 3.65654,
+      "v3_clim_q4_nodoy_reg": 3.69496,
+      "v3_q4_doy_reg": 3.62923
+    },
+    "fan_energy|C|val": {
+      "all_v2": 3.97724,
+      "baseline": 4.11389,
+      "hvac_all": 4.05704,
+      "v2_nodoy_nocos_reg": 3.80567,
+      "v2_nodoy_reg": 3.66756,
+      "v3_clim_q4_nodoy_reg": 3.71402,
+      "v3_q4_doy_reg": 3.67352
+    },
+    "heating_energy|A|inner": {
+      "all_v2": 2.346,
+      "baseline": 2.51745,
+      "hvac_all": 2.50427,
+      "v2_nodoy_nocos_reg": 2.39758,
+      "v2_nodoy_reg": 2.41442,
+      "v3_clim_q4_nodoy_reg": 2.39037,
+      "v3_q4_doy_reg": 2.43112
+    },
+    "heating_energy|A|val": {
+      "all_v2": 2.33941,
+      "baseline": 2.47819,
+      "hvac_all": 2.42558,
+      "v2_nodoy_nocos_reg": 2.33743,
+      "v2_nodoy_reg": 2.39086,
+      "v3_clim_q4_nodoy_reg": 2.37558,
+      "v3_q4_doy_reg": 2.35984
+    },
+    "heating_energy|B|inner": {
+      "all_v2": 2.32061,
+      "baseline": 2.46009,
+      "hvac_all": 2.35653,
+      "v2_nodoy_nocos_reg": 2.30363,
+      "v2_nodoy_reg": 2.33035,
+      "v3_clim_q4_nodoy_reg": 2.31318,
+      "v3_q4_doy_reg": 2.30594
+    },
+    "heating_energy|B|val": {
+      "all_v2": 2.26445,
+      "baseline": 2.45493,
+      "hvac_all": 2.34976,
+      "v2_nodoy_nocos_reg": 2.30365,
+      "v2_nodoy_reg": 2.27968,
+      "v3_clim_q4_nodoy_reg": 2.30536,
+      "v3_q4_doy_reg": 2.26314
+    },
+    "heating_energy|C|inner": {
+      "all_v2": 0.08704,
+      "baseline": 0.08686,
+      "hvac_all": 0.08696,
+      "v2_nodoy_nocos_reg": 0.08729,
+      "v2_nodoy_reg": 0.0875,
+      "v3_clim_q4_nodoy_reg": 0.08718,
+      "v3_q4_doy_reg": 0.08713
+    },
+    "heating_energy|C|val": {
+      "all_v2": 0.08644,
+      "baseline": 0.08618,
+      "hvac_all": 0.08696,
+      "v2_nodoy_nocos_reg": 0.08729,
+      "v2_nodoy_reg": 0.0875,
+      "v3_clim_q4_nodoy_reg": 0.08706,
+      "v3_q4_doy_reg": 0.08701
+    },
+    "indoor_temperature|A|inner": {
+      "all_v2": 0.91696,
+      "baseline": 1.13257,
+      "hvac_all": 1.03372,
+      "v2_nodoy_nocos_reg": 0.94743,
+      "v2_nodoy_reg": 0.92238,
+      "v3_clim_q4_nodoy_reg": 0.91493,
+      "v3_q4_doy_reg": 0.90231
+    },
+    "indoor_temperature|A|val": {
+      "all_v2": 0.90221,
+      "baseline": 1.07866,
+      "hvac_all": 1.01443,
+      "v2_nodoy_nocos_reg": 0.94324,
+      "v2_nodoy_reg": 0.90616,
+      "v3_clim_q4_nodoy_reg": 0.91339,
+      "v3_q4_doy_reg": 0.89002
+    },
+    "indoor_temperature|B|inner": {
+      "all_v2": 0.94789,
+      "baseline": 1.13439,
+      "hvac_all": 1.13829,
+      "v2_nodoy_nocos_reg": 0.9542,
+      "v2_nodoy_reg": 1.02942,
+      "v3_clim_q4_nodoy_reg": 1.02353,
+      "v3_q4_doy_reg": 0.94438
+    },
+    "indoor_temperature|B|val": {
+      "all_v2": 0.94892,
+      "baseline": 1.12495,
+      "hvac_all": 1.0596,
+      "v2_nodoy_nocos_reg": 0.95969,
+      "v2_nodoy_reg": 0.92913,
+      "v3_clim_q4_nodoy_reg": 0.94746,
+      "v3_q4_doy_reg": 0.94488
+    },
+    "indoor_temperature|C|inner": {
+      "all_v2": 1.0424,
+      "baseline": 1.18625,
+      "hvac_all": 1.1141,
+      "v2_nodoy_nocos_reg": 0.97661,
+      "v2_nodoy_reg": 1.00517,
+      "v3_clim_q4_nodoy_reg": 1.00666,
+      "v3_q4_doy_reg": 0.96462
+    },
+    "indoor_temperature|C|val": {
+      "all_v2": 0.95278,
+      "baseline": 1.18243,
+      "hvac_all": 1.09465,
+      "v2_nodoy_nocos_reg": 0.97661,
+      "v2_nodoy_reg": 1.00206,
+      "v3_clim_q4_nodoy_reg": 1.00151,
+      "v3_q4_doy_reg": 0.96221
+    }
+  }
+}

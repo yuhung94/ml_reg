@@ -1,0 +1,26 @@
+{
+  "config": "v3_clim_q4_nodoy_reg",
+  "view": "B",
+  "mode": "inner",
+  "n_features": 65,
+  "pooled": {
+    "indoor_temperature": 1.02353,
+    "cooling_energy": 0.57368,
+    "heating_energy": 2.31318,
+    "fan_energy": 3.13788,
+    "weighted_mae": 1.61436
+  },
+  "fold_weighted": [
+    1.61436
+  ],
+  "fold_iters": [
+    {
+      "indoor_temperature": 280,
+      "cooling_energy": 400,
+      "heating_energy": 243,
+      "fan_energy": 668
+    }
+  ],
+  "lb": 1.84985,
+  "elapsed_sec": 239.4
+}

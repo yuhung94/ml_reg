@@ -4,6 +4,7 @@
 
 | 日期 | 工作與目的 | 狀態 | 主要結果 | 詳細紀錄 |
 | --- | --- | --- | --- | --- |
+| 2026-12-06 | 誠實驗證：內層早停與 CV 視角對 LB 一致性檢驗（6 組有 LB 設定 + `doy_cos` 消融） | 完成 | 改用內層早停後 View A 變差 `+0.017～+0.051`，證實在評分 fold 上早停會樂觀；**A/B/C 所有視角 × 兩種早停模式都判錯 `dayofyear` 方向**（LB `-0.051`，CV 皆 `+0.010～+0.094`），日期單調特徵只能以規則禁止；內層早停未提高排序一致性（Spearman A_inner `0.66`、C `0.83`）；建議停用 VA_SM、以 C 為主，`doy_cos` 消融結果矛盾、待 LB 驗證 | [2026-12-06-honest-cv-lb-agreement.md](experiments/2026-12-06-honest-cv-lb-agreement.md) |
 | 2026-12-06 | 全建模鏈程式碼審查：資料洩漏、Bug 與 CV 樂觀偏差（P4 → baseline，唯讀） | 完成 | **未發現硬性目標洩漏**，提交檔對齊正確；CV↔LB 落差來自量測偏差：(1) 全專案在評分 fold 上早停（實測樂觀 ~`0.021`）；(2) View A 同日跨戶資訊（baseline 樂觀 `0.02–0.04`，`dayofyear` 使 VA 變好但 LB `+0.05`）；(3) **VA_SM 上游未遮蔽**（cooling 直接複製 VA，故 `0.43148/0.43148` 相同）；(4) 同 OOF 反覆選擇：P4 fan 增益巢狀後消失（`2.49139` vs P3 `2.49077`），cooling 增益為真；(5) test 上游（5 折平均 S1、全資料 fan_phys、EB 權重區間）與 CV 不一致；champion 組裝程式未入庫 | [2026-12-06-code-review-leakage-audit.md](analysis/2026-12-06-code-review-leakage-audit.md) |
 | 2026-12-04 | 初始資料探索分析（EDA）與指標對齊 | 完成 | train 為階梯式加入（67% 住戶缺 Q1 冬季、24.3% test 低於單戶訓練最低溫）、1,936 筆目標缺失、耗能高度零膨脹；對齊 Weighted MAE 確認 L1 建模與 CV 方向 | [2026-12-04-initial-eda.md](eda/2026-12-04-initial-eda.md) |
 | 2026-12-04 | 完整 EDA 報告撰寫 | 完成 | 彙整六大面向完整統計表、跨季 OOD 分析與 Weighted MAE 建模路線圖 | [eda_report.md](eda/eda_report.md) |

@@ -1,0 +1,54 @@
+{
+  "config": "v3_clim_q4_nodoy_reg",
+  "view": "A",
+  "mode": "val",
+  "n_features": 65,
+  "pooled": {
+    "indoor_temperature": 0.91339,
+    "cooling_energy": 0.56462,
+    "heating_energy": 2.37558,
+    "fan_energy": 3.1128,
+    "weighted_mae": 1.57596
+  },
+  "fold_weighted": [
+    1.83634,
+    1.61652,
+    1.50555,
+    1.50397,
+    1.39434
+  ],
+  "fold_iters": [
+    {
+      "indoor_temperature": 712,
+      "cooling_energy": 400,
+      "heating_energy": 572,
+      "fan_energy": 72
+    },
+    {
+      "indoor_temperature": 508,
+      "cooling_energy": 400,
+      "heating_energy": 474,
+      "fan_energy": 1019
+    },
+    {
+      "indoor_temperature": 897,
+      "cooling_energy": 400,
+      "heating_energy": 716,
+      "fan_energy": 643
+    },
+    {
+      "indoor_temperature": 874,
+      "cooling_energy": 400,
+      "heating_energy": 95,
+      "fan_energy": 233
+    },
+    {
+      "indoor_temperature": 1276,
+      "cooling_energy": 400,
+      "heating_energy": 372,
+      "fan_energy": 106
+    }
+  ],
+  "lb": 1.84985,
+  "elapsed_sec": 1277.1
+}

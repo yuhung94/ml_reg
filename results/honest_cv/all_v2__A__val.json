@@ -1,0 +1,54 @@
+{
+  "config": "all_v2",
+  "view": "A",
+  "mode": "val",
+  "n_features": 63,
+  "pooled": {
+    "indoor_temperature": 0.90221,
+    "cooling_energy": 0.56797,
+    "heating_energy": 2.33941,
+    "fan_energy": 3.17695,
+    "weighted_mae": 1.57775
+  },
+  "fold_weighted": [
+    1.8476,
+    1.60587,
+    1.61554,
+    1.44625,
+    1.34283
+  ],
+  "fold_iters": [
+    {
+      "indoor_temperature": 436,
+      "cooling_energy": 400,
+      "heating_energy": 134,
+      "fan_energy": 152
+    },
+    {
+      "indoor_temperature": 1190,
+      "cooling_energy": 400,
+      "heating_energy": 596,
+      "fan_energy": 190
+    },
+    {
+      "indoor_temperature": 964,
+      "cooling_energy": 400,
+      "heating_energy": 232,
+      "fan_energy": 256
+    },
+    {
+      "indoor_temperature": 1839,
+      "cooling_energy": 400,
+      "heating_energy": 136,
+      "fan_energy": 167
+    },
+    {
+      "indoor_temperature": 942,
+      "cooling_energy": 400,
+      "heating_energy": 340,
+      "fan_energy": 228
+    }
+  ],
+  "lb": 1.91667,
+  "elapsed_sec": 443.9
+}

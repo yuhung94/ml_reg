@@ -1,0 +1,54 @@
+{
+  "config": "hvac_all",
+  "view": "A",
+  "mode": "val",
+  "n_features": 18,
+  "pooled": {
+    "indoor_temperature": 1.01443,
+    "cooling_energy": 0.59902,
+    "heating_energy": 2.42558,
+    "fan_energy": 3.13558,
+    "weighted_mae": 1.63781
+  },
+  "fold_weighted": [
+    1.89365,
+    1.70072,
+    1.58091,
+    1.54856,
+    1.44058
+  ],
+  "fold_iters": [
+    {
+      "indoor_temperature": 664,
+      "cooling_energy": 400,
+      "heating_energy": 221,
+      "fan_energy": 269
+    },
+    {
+      "indoor_temperature": 725,
+      "cooling_energy": 400,
+      "heating_energy": 201,
+      "fan_energy": 173
+    },
+    {
+      "indoor_temperature": 1285,
+      "cooling_energy": 400,
+      "heating_energy": 367,
+      "fan_energy": 309
+    },
+    {
+      "indoor_temperature": 825,
+      "cooling_energy": 400,
+      "heating_energy": 231,
+      "fan_energy": 268
+    },
+    {
+      "indoor_temperature": 1226,
+      "cooling_energy": 400,
+      "heating_energy": 323,
+      "fan_energy": 284
+    }
+  ],
+  "lb": 2.1032,
+  "elapsed_sec": 285.8
+}

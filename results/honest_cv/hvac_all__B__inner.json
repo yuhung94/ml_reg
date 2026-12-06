@@ -1,0 +1,26 @@
+{
+  "config": "hvac_all",
+  "view": "B",
+  "mode": "inner",
+  "n_features": 18,
+  "pooled": {
+    "indoor_temperature": 1.13829,
+    "cooling_energy": 0.60935,
+    "heating_energy": 2.35653,
+    "fan_energy": 3.21004,
+    "weighted_mae": 1.6905
+  },
+  "fold_weighted": [
+    1.6905
+  ],
+  "fold_iters": [
+    {
+      "indoor_temperature": 247,
+      "cooling_energy": 400,
+      "heating_energy": 579,
+      "fan_energy": 295
+    }
+  ],
+  "lb": 2.1032,
+  "elapsed_sec": 61.9
+}

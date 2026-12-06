@@ -1,0 +1,26 @@
+{
+  "config": "v2_nodoy_nocos_reg",
+  "view": "C",
+  "mode": "inner",
+  "n_features": 61,
+  "pooled": {
+    "indoor_temperature": 0.97661,
+    "cooling_energy": 3.16027,
+    "heating_energy": 0.08729,
+    "fan_energy": 3.73996,
+    "weighted_mae": 1.78815
+  },
+  "fold_weighted": [
+    1.78815
+  ],
+  "fold_iters": [
+    {
+      "indoor_temperature": 2000,
+      "cooling_energy": 400,
+      "heating_energy": 1,
+      "fan_energy": 1998
+    }
+  ],
+  "lb": null,
+  "elapsed_sec": 207.9
+}
