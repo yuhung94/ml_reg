@@ -198,13 +198,33 @@ fan 的差異較大，原因是 Wave 2 被拒、改用 P2.5 fan。
 5. **P3 heating（EB_K150_tau40）在誠實早停下仍被選中**：Audit B 偏差 −20.5%，冷季對稱化的效果穩定。
 6. **P3 室溫（Kalman v2 `kal_blend_p25ep`）的選擇不變**：VC indoor 0.93530，`inner` 下反而略好。
 
+## 6. Kaggle 對照（追加）
+
+提交前檢查：883,200 列、無缺值、室溫皆在 50–95°F、fan ≤ 30、沒有負值。
+
+```bash
+kaggle competitions submit -c ntu-115-1-ml-learning-tech-reg-game \
+  -f submissions/lightgbm_p3_kalman_champion_inner_es.csv \
+  -m "P3 champion, honest inner early stopping (ES_MODE=inner), commit f573a25"
+```
+
+| P3 版本 | VA WMAE | VC WMAE | Public LB |
+|---|---|---|---|
+| 紀錄值（在評分 fold 上早停） | 1.31593 | 1.63430 | 1.59451 |
+| `inner`（誠實早停） | 1.33026 | 1.66590 | **1.60031**（Ref 59474683） |
+
+1. 誠實版的 LB 比舊版差 +0.0058，與 Stage 3 那層的 +0.0051 幾乎相同。也就是說，從 Stage 3 到 P3 多出的差距只有約 0.0007；其中也包含 P3 fan 退回 P2.5 版的影響。
+2. 換句話說，`inner` VC 比紀錄值差的 +0.032 裡，真正反映到 test 的只有約 0.006，其餘是舊 VC 的樂觀偏差。這與 Stage 3 的結論一致。
+3. 舊方式以 9 月早停選到的樹數，對 test 仍略有幫助（兩層都約 0.005）。若最終提交要榨出這 0.005，可在設定決定後改用最近月份早停或固定樹數重訓，但不能再用它來評分。
+4. P3 Wave 2 的 fan 被拒，對 LB 的影響至多約 0.001。「P3 refresh fan 在誠實早停下沒有可靠增益」的判斷與 LB 相符。
+
 ## 產出
 
 - `results/honest_reeval/p25_p3_compare.json`：紀錄值、`val`、`inner` 三組的 P2.5 / P3 champion 分數、選擇結果，以及 test 差異。
 - `submissions/lightgbm_p3_kalman_champion_inner_es.csv`：`inner` 版 P3 champion 的 test 預測。
   - id 順序與 `lightgbm_p3_kalman_champion.csv` 相同。
   - 原檔與紀錄的 npz 最大差 3.8e-6。
-  - 不在 git 中，**尚未提交 Kaggle**。
+  - 不在 git 中，已提交 Kaggle（見第 6 節）。
 - 重跑產物：
   - ws8 `/var/tmp/b13902103/reeval/val/{p25_work,p3_work,logs}`
   - ws10 `/var/tmp/b13902103/reeval/inner/{p25_work,p3_work,logs}`
