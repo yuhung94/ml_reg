@@ -20,10 +20,12 @@ try:
     from baseline import TARGETS, WEIGHTS
     from p3_kalman_symmetry_pseudo import DEFAULT_SCRATCH_ROOT, _mae, compute_audit_b_detailed
     from p4_features import P4Context, build_pytorch_sequence_inputs, load_p4_context
+    import es_policy
 except ImportError:
     from src.baseline import TARGETS, WEIGHTS
     from src.p3_kalman_symmetry_pseudo import DEFAULT_SCRATCH_ROOT, _mae, compute_audit_b_detailed
     from src.p4_features import P4Context, build_pytorch_sequence_inputs, load_p4_context
+    from src import es_policy
 
 
 class SeqWindowDataset(Dataset):
@@ -330,7 +332,9 @@ def _train_one_fold(
         pv = seq_preds[val_seq]
         t_maes = {t: _mae(y_val_true[:, ti], pv[:, ti]) for ti, t in enumerate(TARGETS)}
         wmae = sum(t_maes[t] * float(WEIGHTS[ti]) for ti, t in enumerate(TARGETS))
-        if wmae < best_wmae:
+        # ES_MODE=inner: no epoch selection on the scored fold; keep the final (cosine-annealed) epoch.
+        take = (ep == epochs) if es_policy.mode() == "inner" else (wmae < best_wmae)
+        if take:
             best_wmae = wmae
             best_ep = ep
             best_state = copy.deepcopy(model.state_dict())

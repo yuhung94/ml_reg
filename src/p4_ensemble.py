@@ -693,7 +693,8 @@ def run_ensemble(args: argparse.Namespace) -> None:
     assert (validated_sub["fan_energy"] <= 30.0).all()
     tick_err = float(np.max(np.abs(validated_sub["fan_energy"] * 4.0 - np.round(validated_sub["fan_energy"] * 4.0))))
     assert tick_err < 1e-6, f"Fan tick violation: {tick_err}"
-    out_csv = ROOT / "submissions" / "p4_cross_family_ensemble_champion.csv"
+    out_csv = Path(args.out_csv) if args.out_csv else ROOT / "submissions" / "p4_cross_family_ensemble_champion.csv"
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
     validated_sub.to_csv(out_csv, index=False)
 
     np.savez(
@@ -736,6 +737,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--work-root", type=str, default=str(DEFAULT_SCRATCH_ROOT))
     parser.add_argument("--n-jobs", type=int, default=16)
+    parser.add_argument("--out-csv", type=str, default="", help="submission CSV path (default submissions/p4_cross_family_ensemble_champion.csv)")
     args = parser.parse_args()
     run_ensemble(args)
 

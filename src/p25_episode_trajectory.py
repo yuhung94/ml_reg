@@ -100,6 +100,27 @@ LOCKED_S3_VC = {
 }
 LOCKED_S3_VC_KALMAN = 1.64682
 
+
+def refresh_locked_s3(work_root: Path) -> None:
+    """Recompute LOCKED_S3_VA/VC from the Stage 3 champion under ``work_root`` (in place).
+
+    The hard-coded values are those of the recorded champion; a re-evaluation root
+    (e.g. ES_MODE=inner) has its own Stage 3 champion, and P2.5 gates must compare
+    against that. Values are rounded to 5 decimals like the recorded ones.
+    """
+    p = Path(work_root) / "s3_work" / "stage3_all4_champion_oof.npz"
+    if not p.exists():
+        return
+    z = np.load(p)
+    y = pd.read_csv(ROOT / "data/raw/train.csv", usecols=TARGETS)[TARGETS].to_numpy(np.float64)
+    for locked, idx, oof in ((LOCKED_S3_VA, z["va_idx"], z["va_oof"]), (LOCKED_S3_VC, z["vc_idx"], z["vc_oof"])):
+        yy = y[idx]
+        for j, t in enumerate(TARGETS):
+            m = np.isfinite(yy[:, j])
+            locked[t] = round(float(np.abs(yy[m, j] - oof[m, j]).mean()), 5)
+        locked["weighted_mae"] = round(sum(locked[t] * float(w) for t, w in zip(TARGETS, WEIGHTS)), 5)
+    print(f"[locked S3 from {p}] VA={LOCKED_S3_VA} VC={LOCKED_S3_VC}", flush=True)
+
 E1_COLS = [
     "sp_step",
     "sp_steps_to_next",
@@ -2288,6 +2309,7 @@ def main() -> None:
     args = parser.parse_args()
 
     wroot = Path(args.work_root)
+    refresh_locked_s3(wroot)
     if args.mode == "verify":
         run_verify(wroot)
     elif args.mode == "stage2_ep":

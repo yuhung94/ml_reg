@@ -15,11 +15,13 @@ try:
     from dag_p2_stage2 import _safe_clip_target
     from p3_kalman_symmetry_pseudo import DEFAULT_SCRATCH_ROOT, _mae, compute_audit_b_detailed
     from p4_features import P4Context, build_gbdt_target_data, detect_cat_cols, load_p4_context, prep_for_catboost, prep_for_xgboost
+    import es_policy
 except ImportError:
     from src.baseline import TARGETS
     from src.dag_p2_stage2 import _safe_clip_target
     from src.p3_kalman_symmetry_pseudo import DEFAULT_SCRATCH_ROOT, _mae, compute_audit_b_detailed
     from src.p4_features import P4Context, build_gbdt_target_data, detect_cat_cols, load_p4_context, prep_for_catboost, prep_for_xgboost
+    from src import es_policy
 
 
 def _audit_cold_tail(ctx: P4Context, target: str, te_pred: np.ndarray) -> dict:
@@ -59,8 +61,14 @@ def _fit_one_fold(
     smoke: bool = False,
     seed: int = 42,
     resid_base: np.ndarray | None = None,
+    split_spec: dict | None = None,
+    fold: dict | None = None,
 ) -> tuple[np.ndarray, np.ndarray | None, int, np.ndarray | None]:
-    """Fit one CV fold of CatBoost or XGBoost cleanly with identical OOF/Test preprocessing."""
+    """Fit one CV fold of CatBoost or XGBoost cleanly with identical OOF/Test preprocessing.
+
+    Early stopping follows ``es_policy``: in ``inner`` mode it runs on an inner holdout
+    carved from the fit rows, then the model is refit on all fit rows with that tree count.
+    """
     y_work = y_full - resid_base if resid_base is not None else y_full
     fi = fit_idx[np.isfinite(y_work[fit_idx])]
     vi_eval = val_idx[np.isfinite(y_work[val_idx])]
@@ -69,6 +77,12 @@ def _fit_one_fold(
         if len(fi) > 25000:
             fi = np.sort(rng.choice(fi, size=25000, replace=False))
         max_iters = 40
+
+    fi_all = fi
+    inner = False
+    if split_spec is not None and es_policy.mode() == "inner":
+        fi, vi_eval, keep = es_policy.es_rows(split_spec, fold, fi_all, vi_eval)
+        inner = keep is not None
 
     xf = x_tr.loc[fi]
     xv = x_tr.loc[val_idx]
@@ -107,6 +121,17 @@ def _fit_one_fold(
             use_best_model=True,
         )
         best_iter = int(mdl.get_best_iteration() or max_iters)
+        if inner:
+            n_refit = int(mdl.get_best_iteration() or 0) + 1
+            xf_all_p, _ = prep_for_catboost(x_tr.loc[fi_all], cat_cols)
+            mdl = CatBoostRegressor(
+                loss_function="MAE", iterations=n_refit, learning_rate=0.05, depth=depth,
+                l2_leaf_reg=5.0, random_strength=1.0, rsm=0.7, border_count=128,
+                thread_count=n_jobs, random_seed=seed, allow_writing_files=False,
+                verbose=250 if not smoke else 0,
+            )
+            mdl.fit(xf_all_p, y_work[fi_all], cat_features=cb_cats if cb_cats else None)
+            best_iter = n_refit
         p_val = mdl.predict(xv_p).astype(np.float64)
         p_te_raw = mdl.predict(xte_p).astype(np.float64) if xte_p is not None else None
 
@@ -141,6 +166,12 @@ def _fit_one_fold(
         )
         mdl.fit(xf_p, y_work[fi], eval_set=[(xv_es_p, y_work[vi_eval])], verbose=False)
         best_iter = int(getattr(mdl, "best_iteration", max_iters - 1)) + 1
+        if inner:
+            xf_all_p = prep_for_xgboost([x_tr.loc[fi_all], xv, xv_es] + ([x_te] if x_te is not None else []), cat_cols)
+            xv_p = xf_all_p[1]
+            xte_p = xf_all_p[3] if x_te is not None else None
+            mdl = xgb.XGBRegressor(**{**mdl.get_params(), "n_estimators": best_iter, "early_stopping_rounds": None})
+            mdl.fit(xf_all_p[0], y_work[fi_all], verbose=False)
         p_val = mdl.predict(xv_p).astype(np.float64)
         p_te_raw = mdl.predict(xte_p).astype(np.float64) if xte_p is not None else None
     else:
@@ -191,6 +222,8 @@ def _run_split(
             smoke=smoke,
             seed=42 + fi_num,
             resid_base=resid_base_tr,
+            split_spec=split_spec,
+            fold=f,
         )
         oof[[pos_map[int(o)] for o in val_idx]] = pv
         f_mae = _mae(y_full[val_idx], pv)

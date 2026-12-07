@@ -61,6 +61,7 @@ try:
         build_episode_features,
     )
     from stage1_ablation import compute_audit_b_test_gap
+    import es_policy
 except ImportError:
     from src.baseline import ROOT, TARGETS, WEIGHTS, scores
     from src.compare_viewa_splits import TAES_CFG, build_and_validate_submission
@@ -111,6 +112,7 @@ except ImportError:
         build_episode_features,
     )
     from src.stage1_ablation import compute_audit_b_test_gap
+    from src import es_policy
 
 
 DEFAULT_SCRATCH_ROOT = Path(
@@ -139,6 +141,24 @@ LOCKED_P25_VC_KALMAN = {
     "fan_energy": 3.45740,
     "weighted_mae": 1.63682,
 }
+
+
+
+def refresh_locked_p25(work_root: Path) -> None:
+    """Overwrite LOCKED_P25_* (in place) with the P2.5 champion summary under ``work_root``."""
+    p = Path(work_root) / "p25_work" / "p25_champion_summary.json"
+    if not p.exists():
+        return
+    d = json.loads(p.read_text())
+    LOCKED_P25_VA.update(d["view_a"])
+    LOCKED_P25_VC_DIRECT.update(d["view_c_direct"])
+    LOCKED_P25_VC_KALMAN.update(d["view_c_direct"])
+    kal = d.get("kalman_info") or {}
+    if "vc_indoor_mae" in kal and "vc_wmae" in kal:
+        LOCKED_P25_VC_KALMAN["indoor_temperature"] = kal["vc_indoor_mae"]
+        LOCKED_P25_VC_KALMAN["weighted_mae"] = kal["vc_wmae"]
+    print(f"[locked P2.5 from {p}] VA={LOCKED_P25_VA} VC={LOCKED_P25_VC_DIRECT} VC_kal={LOCKED_P25_VC_KALMAN}", flush=True)
+
 
 STD_SCHEDS = ["Home", "Sleep", "Away", "Awake", "__MISSING__", "__CUSTOM__"]
 STD_SCHED_DTYPE = pd.CategoricalDtype(categories=STD_SCHEDS, ordered=False)
@@ -1350,17 +1370,27 @@ def _eval_split_taes_custom(
         if es_rounds > 0:
             y_val_s = train.loc[val_idx, target]
             m_val = y_val_s.notna()
-            if extra_fit_fn is not None:
-                x_v_es = x_v.loc[y_val_s.index[m_val]]
-            else:
-                x_v_es = x_train_t.loc[y_val_s.index[m_val]]
+            vi_valid = y_val_s.index[m_val].to_numpy()
+            es_fit, es_val, keep = es_policy.es_rows(split_spec, f, fi, vi_valid)
+            if keep is None:  # legacy: ES on the scored fold
+                x_es_fit = x_f
+                x_v_es = x_v.loc[es_val] if extra_fit_fn is not None else x_train_t.loc[es_val]
+            else:  # inner: ES on a holdout carved from the fit rows (features built from fit rows)
+                x_es_fit, x_v_es = x_f.loc[es_fit], x_f.loc[es_val]
             mdl.fit(
-                x_f, y_fit.loc[fi],
-                eval_set=[(x_v_es, y_val_s.loc[y_val_s.index[m_val]])],
+                x_es_fit, y_fit.loc[es_fit],
+                eval_set=[(x_v_es, train.loc[es_val, target])],
                 eval_metric="l1",
                 callbacks=[lgb.early_stopping(es_rounds, verbose=False)],
             )
             best_iter = int(mdl.best_iteration_ or max_iter)
+            if keep is not None:
+                mdl = _make_lgb_regressor(
+                    n_estimators=best_iter, colsample=colsample, n_jobs=n_jobs,
+                    linear_tree=linear_tree, lt_objective=lt_objective, lt_lambda=lt_lambda,
+                    lt_min_child=200, lt_max_depth=6, lt_num_leaves=31, lt_huber_alpha=lt_huber_alpha,
+                )
+                mdl.fit(x_f, y_fit.loc[fi])
         else:
             mdl.fit(x_f, y_fit.loc[fi])
             best_iter = int(max_iter)
@@ -2962,6 +2992,7 @@ def main() -> None:
     args = parser.parse_args()
 
     wroot = Path(args.work_root)
+    refresh_locked_p25(wroot)
     if args.mode == "verify":
         run_verify(wroot)
     elif args.mode == "kalman_v2":
