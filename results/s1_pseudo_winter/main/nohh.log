@@ -1,0 +1,44 @@
+[nohh] init 19s es_mode=inner weights=[0.5, 1.0]
+  [va f0] pseudo rows 145728 (train-masked 0, test 145728, 147 hh) label mean 1.901 (30s)
+  [va f0 w=0.5] iters 426 (268s)
+  [va f0 w=1.0] iters 1134 (343s)
+  [va f1] pseudo rows 141312 (train-masked 0, test 141312, 147 hh) label mean 1.810 (352s)
+  [va f1 w=0.5] iters 394 (556s)
+  [va f1 w=1.0] iters 351 (581s)
+  [va f2] pseudo rows 145728 (train-masked 0, test 145728, 147 hh) label mean 1.870 (591s)
+  [va f2 w=0.5] iters 196 (691s)
+  [va f2 w=1.0] iters 273 (712s)
+  [va f3] pseudo rows 158976 (train-masked 0, test 158976, 147 hh) label mean 1.822 (721s)
+  [va f3 w=0.5] iters 479 (985s)
+  [va f3 w=1.0] iters 333 (1008s)
+  [va f4] pseudo rows 158976 (train-masked 0, test 158976, 148 hh) label mean 2.192 (1017s)
+  [va f4 w=0.5] iters 521 (1308s)
+  [va f4 w=1.0] iters 415 (1337s)
+[nohh] va: w=0.5 2.4535, w=1.0 2.47288
+  [vasm f0] pseudo rows 213792 (train-masked 68064, test 145728, 147 hh) label mean 1.580 (1346s)
+  [vasm f0 w=0.5] iters 857 (1873s)
+  [vasm f0 w=1.0] iters 825 (1928s)
+  [vasm f1] pseudo rows 208416 (train-masked 67104, test 141312, 147 hh) label mean 1.489 (1938s)
+  [vasm f1 w=0.5] iters 693 (2342s)
+  [vasm f1 w=1.0] iters 548 (2391s)
+  [vasm f2] pseudo rows 213408 (train-masked 67680, test 145728, 147 hh) label mean 1.538 (2403s)
+  [vasm f2 w=0.5] iters 291 (2562s)
+  [vasm f2 w=1.0] iters 546 (2612s)
+  [vasm f3] pseudo rows 225792 (train-masked 66816, test 158976, 147 hh) label mean 1.608 (2626s)
+  [vasm f3 w=0.5] iters 325 (2810s)
+  [vasm f3 w=1.0] iters 553 (2861s)
+  [vasm f4] pseudo rows 226944 (train-masked 67968, test 158976, 148 hh) label mean 2.015 (2874s)
+  [vasm f4 w=0.5] iters 653 (3295s)
+  [vasm f4 w=1.0] iters 614 (3344s)
+[nohh] vasm: w=0.5 2.62466, w=1.0 2.62458
+  [vc f0] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 1.735 (3354s)
+  [vc f0 w=0.5] iters 2 (3363s)
+  [vc f0 w=1.0] iters 1 (3367s)
+/var/tmp/b13902103/ml_reg/src/s1_pseudo_winter.py:230: RuntimeWarning: Mean of empty slice.
+  out.append({"bin": f"[{lo},{hi})", "n": int(m.sum()), "mae": round(float(np.abs(y[m] - p[m]).mean()), 5),
+/var/tmp/b13902103/ml_reg/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:147: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+/var/tmp/b13902103/ml_reg/src/s1_pseudo_winter.py:231: RuntimeWarning: Mean of empty slice.
+  "bias": round(float((p[m] - y[m]).mean()), 4)})
+[nohh] vc: w=0.5 0.08737, w=1.0 0.0874
+[DONE nohh] {"va": {"0.5": 2.4535, "1.0": 2.47288}, "vasm": {"0.5": 2.62466, "1.0": 2.62458}, "vc": {"0.5": 0.08737, "1.0": 0.0874}} (3367.5s)

@@ -1,0 +1,22 @@
+[none] init 19s es_mode=inner weights=[0.0]
+  [va f0 w=0.0] iters 777 (64s)
+  [va f1 w=0.0] iters 932 (115s)
+  [va f2 w=0.0] iters 88 (123s)
+  [va f3 w=0.0] iters 431 (147s)
+  [va f4 w=0.0] iters 166 (159s)
+[none] va: w=0.0 2.3809
+  [vasm f0 w=0.0] iters 792 (201s)
+  [vasm f1 w=0.0] iters 547 (229s)
+  [vasm f2 w=0.0] iters 126 (238s)
+  [vasm f3 w=0.0] iters 635 (271s)
+  [vasm f4 w=0.0] iters 156 (281s)
+[none] vasm: w=0.0 2.76506
+  [vc f0 w=0.0] iters 3 (285s)
+/var/tmp/b13902103/ml_reg/src/s1_pseudo_winter.py:230: RuntimeWarning: Mean of empty slice.
+  out.append({"bin": f"[{lo},{hi})", "n": int(m.sum()), "mae": round(float(np.abs(y[m] - p[m]).mean()), 5),
+/var/tmp/b13902103/ml_reg/.venv/lib/python3.12/site-packages/numpy/_core/_methods.py:147: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+/var/tmp/b13902103/ml_reg/src/s1_pseudo_winter.py:231: RuntimeWarning: Mean of empty slice.
+  "bias": round(float((p[m] - y[m]).mean()), 4)})
+[none] vc: w=0.0 0.08704
+[DONE none] {"va": {"0.0": 2.3809}, "vasm": {"0.0": 2.76506}, "vc": {"0.0": 0.08704}} (285.2s)

@@ -1,0 +1,18 @@
+[phys] init 20s es_mode=inner weights=[0.5, 1.0]
+  [va_fix f0] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 0.437 (21s)
+  [va_fix f0 w=0.5] iters 179 (113s)
+  [va_fix f0 w=1.0] iters 464 (147s)
+  [va_fix f1] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 0.428 (147s)
+  [va_fix f1 w=0.5] iters 529 (440s)
+  [va_fix f1 w=1.0] iters 297 (469s)
+  [va_fix f2] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 0.433 (469s)
+  [va_fix f2 w=0.5] iters 327 (637s)
+  [va_fix f2 w=1.0] iters 380 (673s)
+  [va_fix f3] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 0.431 (673s)
+  [va_fix f3 w=0.5] iters 965 (1240s)
+  [va_fix f3 w=1.0] iters 297 (1268s)
+  [va_fix f4] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 0.418 (1268s)
+  [va_fix f4 w=0.5] iters 288 (1416s)
+  [va_fix f4 w=1.0] iters 334 (1448s)
+[phys] va_fix: w=0.5 2.58609, w=1.0 2.70659
+[DONE phys] {"va_fix": {"0.5": 2.58609, "1.0": 2.70659}} (1448.4s)

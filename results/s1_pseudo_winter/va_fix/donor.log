@@ -1,0 +1,18 @@
+[donor] init 19s es_mode=inner weights=[0.5, 1.0]
+  [va_fix f0] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 1.712 (32s)
+  [va_fix f0 w=0.5] iters 351 (224s)
+  [va_fix f0 w=1.0] iters 57 (233s)
+  [va_fix f1] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 1.893 (244s)
+  [va_fix f1 w=0.5] iters 546 (544s)
+  [va_fix f1 w=1.0] iters 1340 (652s)
+  [va_fix f2] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 1.847 (664s)
+  [va_fix f2 w=0.5] iters 106 (722s)
+  [va_fix f2 w=1.0] iters 199 (740s)
+  [va_fix f3] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 1.916 (752s)
+  [va_fix f3 w=0.5] iters 461 (984s)
+  [va_fix f3 w=1.0] iters 543 (1030s)
+  [va_fix f4] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 1.869 (1042s)
+  [va_fix f4 w=0.5] iters 500 (1311s)
+  [va_fix f4 w=1.0] iters 691 (1375s)
+[donor] va_fix: w=0.5 2.51805, w=1.0 2.5596
+[DONE donor] {"va_fix": {"0.5": 2.51805, "1.0": 2.5596}} (1375.0s)

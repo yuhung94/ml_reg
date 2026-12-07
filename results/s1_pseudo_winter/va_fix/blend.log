@@ -1,0 +1,18 @@
+[blend] init 19s es_mode=inner weights=[0.5, 1.0]
+  [va_fix f0] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 1.315 (39s)
+  [va_fix f0 w=0.5] iters 180 (132s)
+  [va_fix f0 w=1.0] iters 797 (186s)
+  [va_fix f1] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 1.397 (205s)
+  [va_fix f1 w=0.5] iters 777 (681s)
+  [va_fix f1 w=1.0] iters 720 (728s)
+  [va_fix f2] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 1.329 (748s)
+  [va_fix f2 w=0.5] iters 526 (1044s)
+  [va_fix f2 w=1.0] iters 162 (1058s)
+  [va_fix f3] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 1.418 (1078s)
+  [va_fix f3 w=0.5] iters 330 (1245s)
+  [va_fix f3 w=1.0] iters 456 (1277s)
+  [va_fix f4] pseudo rows 132480 (train-masked 0, test 132480, 134 hh) label mean 1.397 (1296s)
+  [va_fix f4 w=0.5] iters 128 (1362s)
+  [va_fix f4 w=1.0] iters 799 (1415s)
+[blend] va_fix: w=0.5 2.54303, w=1.0 2.61955
+[DONE blend] {"va_fix": {"0.5": 2.54303, "1.0": 2.61955}} (1415.1s)
