@@ -1,0 +1,9 @@
+[no_id_region] indoor_temperature: 87 features, household_id=False
+[no_id_region] indoor_temperature: VA 0.93798 VC 1.02661 (548s)
+[no_id_region] cooling_energy: 77 features, household_id=False
+[no_id_region] cooling_energy: VA 0.55206 VC 3.15296 (620s)
+[no_id_region] heating_energy: 86 features, household_id=False
+[no_id_region] heating_energy: VA 2.47802 VC 0.08729 (744s)
+[no_id_region] fan_energy: 62 features, household_id=False
+[no_id_region] fan_energy: VA 3.23266 VC 3.93858 (1004s)
+[DONE no_id_region] VA 1.62774 VC 1.84641 (1004.1s)

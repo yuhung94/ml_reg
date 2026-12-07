@@ -1,0 +1,148 @@
+{
+  "zero_train_phys_mae": {
+    "va": 2.53863,
+    "vasm": 2.88893,
+    "vc": 3.58085
+  },
+  "resid": {
+    "va": {
+      "pooled_mae": 2.54242,
+      "fold_maes": [
+        3.92122,
+        2.54604,
+        2.31469,
+        2.34629,
+        1.4494
+      ],
+      "fold_iters": [
+        1,
+        4,
+        32,
+        36,
+        1
+      ],
+      "iter_mean": 14.8,
+      "elapsed_sec": 30.82
+    },
+    "vasm": {
+      "pooled_mae": 2.91472,
+      "fold_maes": [
+        4.01541,
+        2.68377,
+        3.2335,
+        2.66498,
+        1.84019
+      ],
+      "fold_iters": [
+        4,
+        370,
+        7,
+        53,
+        1
+      ],
+      "iter_mean": 87.0,
+      "elapsed_sec": 48.84
+    },
+    "vc": {
+      "pooled_mae": 3.7485,
+      "fold_maes": [
+        3.7485
+      ],
+      "fold_iters": [
+        1398
+      ],
+      "iter_mean": 1398.0,
+      "elapsed_sec": 66.89
+    }
+  },
+  "direct": {
+    "va": {
+      "pooled_mae": 2.71379,
+      "fold_maes": [
+        3.91132,
+        2.70671,
+        2.61612,
+        2.66194,
+        1.53629
+      ],
+      "fold_iters": [
+        573,
+        1423,
+        1299,
+        373,
+        745
+      ],
+      "iter_mean": 882.6,
+      "elapsed_sec": 284.76
+    },
+    "vasm": {
+      "pooled_mae": 3.11736,
+      "fold_maes": [
+        4.23813,
+        2.84384,
+        3.29933,
+        2.84763,
+        2.24037
+      ],
+      "fold_iters": [
+        519,
+        1091,
+        468,
+        1039,
+        833
+      ],
+      "iter_mean": 790.0,
+      "elapsed_sec": 235.68
+    },
+    "vc": {
+      "pooled_mae": 3.72658,
+      "fold_maes": [
+        3.72658
+      ],
+      "fold_iters": [
+        692
+      ],
+      "iter_mean": 692.0,
+      "elapsed_sec": 33.63
+    }
+  },
+  "candidates": {
+    "p25_fan_champ": {
+      "va": 2.52077,
+      "vasm": 2.52077,
+      "vc": 3.60995,
+      "ab_nonq1_pct": -8.8,
+      "ab_junsep_pct": -10.63
+    },
+    "p3_s3_only": {
+      "va": 2.51857,
+      "vasm": 2.9133,
+      "vc": 3.66747,
+      "ab_nonq1_pct": -0.67,
+      "ab_junsep_pct": 0.16
+    },
+    "p3_mix30_roll": {
+      "va": 2.51597,
+      "vasm": 2.61355,
+      "vc": 3.62274,
+      "ab_nonq1_pct": -6.15,
+      "ab_junsep_pct": -7.29
+    },
+    "p3_mix50_roll": {
+      "va": 2.50961,
+      "vasm": 2.6849,
+      "vc": 3.63011,
+      "ab_nonq1_pct": -4.58,
+      "ab_junsep_pct": -5.17
+    },
+    "p3_mix70_roll": {
+      "va": 2.5134,
+      "vasm": 2.77277,
+      "vc": 3.64476,
+      "ab_nonq1_pct": -3.04,
+      "ab_junsep_pct": -3.07
+    }
+  },
+  "gate2_winner": "p25_fan_champ",
+  "elapsed_sec": 1083.79
+}

@@ -1,0 +1,9 @@
+[with_id] indoor_temperature: 87 features, household_id=True
+[with_id] indoor_temperature: VA 0.90741 VC 0.99657 (395s)
+[with_id] cooling_energy: 77 features, household_id=True
+[with_id] cooling_energy: VA 0.56691 VC 3.11102 (466s)
+[with_id] heating_energy: 86 features, household_id=True
+[with_id] heating_energy: VA 2.38090 VC 0.08704 (594s)
+[with_id] fan_energy: 62 features, household_id=True
+[with_id] fan_energy: VA 3.17973 VC 3.64391 (775s)
+[DONE with_id] VA 1.58847 VC 1.76702 (775.4s)

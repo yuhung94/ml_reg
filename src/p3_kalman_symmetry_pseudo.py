@@ -264,6 +264,99 @@ def make_symmetric_nohh_df(
     return out
 
 
+# ---------------------------------------------------------------------------
+# P2 cold-season variants for the nohh heating base models (used by run_sym_heat)
+# ---------------------------------------------------------------------------
+# Physical monotone direction of heating demand w.r.t. each temperature feature.
+MONO_HEAT_SIGNS = {
+    "Outdoor_Temperature": -1, "Indoor_HeatSetpoint": 1,
+    "heat_delta": 1, "heat_delta_2h": 1, "heat_delta_4h": 1, "heat_delta_6h": 1, "heat_delta_12h": 1, "heat_delta_24h": 1,
+    "outdoor_6h_mean": -1, "outdoor_12h_mean": -1, "outdoor_24h_mean": -1, "outdoor_72h_mean": -1,
+    "outdoor_24h_min": -1, "outdoor_24h_max": -1, "out_ewm_6h": -1, "out_ewm_24h": -1, "out_ewm_48h": -1,
+    "hdh_pos": 1, "hdh_24h_mean": 1, "hdh_ewm_24h": 1,
+    "cold_hinge_45": 1, "cold_hinge_35": 1, "cold_hinge_20": 1,
+}
+HEAT_VARIANTS = ("base", "dr", "mono", "phys")
+
+
+def make_hdh_resid_fn(train: pd.DataFrame, test: pd.DataFrame, region_map: dict[int, int]):
+    """Residual base heat ~= k_region * max(0, HeatSetpoint - Outdoor), k fitted on the fold's fit rows.
+
+    k_region = sum(heating) / sum(hdh) over the fit rows of each climate region (global k as
+    fallback). The base grows linearly as it gets colder, so the tree only models the residual.
+    """
+    def _hdh(df: pd.DataFrame) -> np.ndarray:
+        h = (df["Indoor_HeatSetpoint"] - df["Outdoor_Temperature"]).to_numpy(dtype=np.float64)
+        return np.where(np.isfinite(h), np.maximum(h, 0.0), 0.0)
+
+    h_tr, h_te = _hdh(train), _hdh(test)
+    r_tr = train["household_id"].map(region_map).fillna(0).astype(int).to_numpy()
+    r_te = test["household_id"].map(region_map).fillna(0).astype(int).to_numpy()
+    y = train["heating_energy"].to_numpy(dtype=np.float64)
+    n_reg = int(max(r_tr.max(), r_te.max())) + 1
+
+    def _fn(fit_idx: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        fi = np.asarray(fit_idx)
+        fi = fi[np.isfinite(y[fi])]
+        k_glob = float(y[fi].sum() / max(h_tr[fi].sum(), 1e-9))
+        k = np.full(n_reg, k_glob, dtype=np.float64)
+        for r in np.unique(r_tr[fi]):
+            m = r_tr[fi] == r
+            if h_tr[fi][m].sum() > 0:
+                k[r] = float(y[fi][m].sum() / h_tr[fi][m].sum())
+        return k[r_tr] * h_tr, k[r_te] * h_te
+
+    return _fn
+
+
+def heat_variant_kwargs(variant: str, cols: list[str], train: pd.DataFrame, test: pd.DataFrame,
+                        region_map: dict[int, int], test_out_temps: np.ndarray, linear_tree: bool) -> dict:
+    """Trainer kwargs for one P2 heating variant (see HEAT_VARIANTS)."""
+    if variant == "base":
+        return {}
+    if variant == "dr":
+        return {"dr_clip": (0.3, 3.0), "test_out_temps": test_out_temps}
+    if variant == "mono":
+        if linear_tree:  # monotone constraints are not combined with linear leaves
+            return {}
+        # LightGBM rejects monotone constraints with regression_l1, so the L1 models switch to
+        # huber (alpha 5, as the heating linear-tree model); this objective change is part of the variant
+        return {"extra_params": {"objective": "huber", "alpha": 5.0,
+                                 "monotone_constraints": [MONO_HEAT_SIGNS.get(c, 0) for c in cols],
+                                 "monotone_constraints_method": "advanced"}}
+    if variant == "phys":
+        return {"resid_fn": make_hdh_resid_fn(train, test, region_map)}
+    raise ValueError(variant)
+
+
+def build_cold_tail_split(va_split: dict, train: pd.DataFrame, thresh: float = 25.0) -> dict:
+    """View A household folds restricted to a cold-tail extrapolation test.
+
+    Fit rows: the fold's fit rows with Outdoor >= thresh. Eval rows: the fold's held-out
+    rows with Outdoor < thresh. Inner ES holdout: the next fold's held-out rows with
+    Outdoor >= thresh (so early stopping never sees cold rows).
+    """
+    t = train["Outdoor_Temperature"].to_numpy(dtype=np.float64)
+    warm = np.isfinite(t) & (t >= thresh)
+    cold = np.isfinite(t) & (t < thresh)
+    src = va_split["folds"]
+    folds = []
+    for k, f in enumerate(src):
+        fi = f["fit_idx"].to_numpy()
+        vi = f["val_idx"].to_numpy()
+        nxt = src[(k + 1) % len(src)]["val_idx"].to_numpy()
+        vi_c = vi[cold[vi]]
+        if vi_c.size == 0:
+            continue
+        folds.append({
+            "fit_idx": pd.Index(fi[warm[fi]]),
+            "val_idx": pd.Index(vi_c),
+            "inner_hold_idx": nxt[warm[nxt]],
+        })
+    eval_idx = pd.Index(np.concatenate([f["val_idx"].to_numpy() for f in folds]))
+    return {"folds": folds, "eval_idx": eval_idx}
+
+
 def compute_sym_cool_per_deg(
     train: pd.DataFrame,
     fit_idx: np.ndarray,
@@ -1343,18 +1436,46 @@ def _eval_split_taes_custom(
     lt_lambda: float = 50.0,
     lt_huber_alpha: float = 5.0,
     extra_fit_fn=None,
+    dr_clip: tuple[float, float] | None = None,
+    test_out_temps: np.ndarray | None = None,
+    extra_params: dict | None = None,
+    resid_fn=None,
 ) -> tuple[dict, np.ndarray, np.ndarray | None, np.ndarray | None]:
-    """Flexible TAES trainer supporting optional per-fold custom features (like leak-free sym_cool_per_deg)."""
+    """Flexible TAES trainer supporting optional per-fold custom features (like leak-free sym_cool_per_deg).
+
+    Optional P2 knobs (same meaning as in ``_eval_split_taes_flexible``): ``dr_clip`` density-ratio
+    sample weights, ``extra_params`` for ``set_params``, ``resid_fn`` residual base.
+    """
     t0 = time.time()
     max_iter, es_rounds = TAES_CFG[target]
     eval_idx = split_spec["eval_idx"].to_numpy()
     oof = pd.Series(index=eval_idx, dtype=np.float64)
     fold_maes, fold_iters, fold_te_raw = [], [], []
+    tr_out_all = train["Outdoor_Temperature"].to_numpy(dtype=np.float64)
+
+    def _new_model(n_est: int):
+        m = _make_lgb_regressor(
+            n_estimators=n_est, colsample=colsample, n_jobs=n_jobs,
+            linear_tree=linear_tree, lt_objective=lt_objective, lt_lambda=lt_lambda,
+            lt_min_child=200, lt_max_depth=6, lt_num_leaves=31, lt_huber_alpha=lt_huber_alpha,
+        )
+        if extra_params:
+            m.set_params(**extra_params)
+        return m
 
     for f in split_spec["folds"]:
         fit_idx, val_idx = f["fit_idx"].to_numpy(), f["val_idx"].to_numpy()
         y_fit = train.loc[fit_idx, target]
         fi = y_fit.index[y_fit.notna()].to_numpy()
+        y_work = train[target]
+        base_tr = base_te = None
+        if resid_fn is not None:
+            base_tr, base_te = resid_fn(fi)
+            y_work = train[target] - pd.Series(base_tr, index=train.index)
+        sw = None
+        if dr_clip is not None:
+            assert test_out_temps is not None
+            sw = _compute_temp_density_weights(tr_out_all[fi], test_out_temps, dr_clip[0], dr_clip[1])
 
         x_f = x_train_t.loc[fi]
         x_v = x_train_t.loc[val_idx]
@@ -1362,45 +1483,44 @@ def _eval_split_taes_custom(
         if extra_fit_fn is not None:
             x_f, x_v, x_te = extra_fit_fn(fi, val_idx, x_f, x_v, x_te)
 
-        mdl = _make_lgb_regressor(
-            n_estimators=max_iter, colsample=colsample, n_jobs=n_jobs,
-            linear_tree=linear_tree, lt_objective=lt_objective, lt_lambda=lt_lambda,
-            lt_min_child=200, lt_max_depth=6, lt_num_leaves=31, lt_huber_alpha=lt_huber_alpha,
-        )
+        mdl = _new_model(max_iter)
         if es_rounds > 0:
             y_val_s = train.loc[val_idx, target]
             m_val = y_val_s.notna()
             vi_valid = y_val_s.index[m_val].to_numpy()
             es_fit, es_val, keep = es_policy.es_rows(split_spec, f, fi, vi_valid)
             if keep is None:  # legacy: ES on the scored fold
-                x_es_fit = x_f
+                x_es_fit, sw_es = x_f, sw
                 x_v_es = x_v.loc[es_val] if extra_fit_fn is not None else x_train_t.loc[es_val]
             else:  # inner: ES on a holdout carved from the fit rows (features built from fit rows)
                 x_es_fit, x_v_es = x_f.loc[es_fit], x_f.loc[es_val]
+                sw_es = None if sw is None else sw[keep]
             mdl.fit(
-                x_es_fit, y_fit.loc[es_fit],
-                eval_set=[(x_v_es, train.loc[es_val, target])],
+                x_es_fit, y_work.loc[es_fit], sample_weight=sw_es,
+                eval_set=[(x_v_es, y_work.loc[es_val])],
                 eval_metric="l1",
                 callbacks=[lgb.early_stopping(es_rounds, verbose=False)],
             )
             best_iter = int(mdl.best_iteration_ or max_iter)
             if keep is not None:
-                mdl = _make_lgb_regressor(
-                    n_estimators=best_iter, colsample=colsample, n_jobs=n_jobs,
-                    linear_tree=linear_tree, lt_objective=lt_objective, lt_lambda=lt_lambda,
-                    lt_min_child=200, lt_max_depth=6, lt_num_leaves=31, lt_huber_alpha=lt_huber_alpha,
-                )
-                mdl.fit(x_f, y_fit.loc[fi])
+                mdl = _new_model(best_iter)
+                mdl.fit(x_f, y_work.loc[fi], sample_weight=sw)
         else:
-            mdl.fit(x_f, y_fit.loc[fi])
+            mdl.fit(x_f, y_work.loc[fi], sample_weight=sw)
             best_iter = int(max_iter)
 
-        p_val = _safe_clip_target(mdl.predict(x_v), target)
+        raw_v = mdl.predict(x_v)
+        if base_tr is not None:
+            raw_v = raw_v + base_tr[val_idx]
+        p_val = _safe_clip_target(raw_v, target)
         oof.loc[val_idx] = p_val
         fold_maes.append(round(float((train.loc[val_idx, target] - p_val).abs().mean()), 5))
         fold_iters.append(best_iter)
         if x_te is not None:
-            fold_te_raw.append(mdl.predict(x_te).astype(np.float64))
+            raw_te = mdl.predict(x_te).astype(np.float64)
+            if base_te is not None:
+                raw_te = raw_te + base_te
+            fold_te_raw.append(raw_te)
 
     pooled = round(float((train.loc[eval_idx, target] - oof).abs().mean()), 5)
     te_raw = np.mean(np.stack(fold_te_raw, axis=0), axis=0).astype(np.float32) if x_test_t is not None else None
@@ -1521,6 +1641,16 @@ def run_sym_heat(args: argparse.Namespace) -> None:
     p_h_vc = views_std["s1_vc_pr"][vc_idx, 1]
     p_h_te = views_std["s1_va_te_pr"][:, 1]
 
+    # P2 cold-season variants for the three nohh heating base models (h07, hlt, symcool).
+    heat_variant = getattr(args, "heat_variant", "base")
+    vkw_l1 = heat_variant_kwargs(heat_variant, list(x_nohh_va_tr.columns) + ["sym_cool_per_deg"], train, test, region_map, te_out_temps, linear_tree=False)
+    vkw_lt = heat_variant_kwargs(heat_variant, list(x_nohh_lt_va_tr.columns), train, test, region_map, te_out_temps, linear_tree=True)
+    vkw_l1_plain = dict(vkw_l1)
+    if "extra_params" in vkw_l1_plain:  # h07 has no sym_cool_per_deg column
+        mc = vkw_l1_plain["extra_params"]["monotone_constraints"][:-1]
+        vkw_l1_plain["extra_params"] = {**vkw_l1_plain["extra_params"], "monotone_constraints": mc}
+    print(f"[P2 heat variant] {heat_variant}: l1={sorted(vkw_l1)} lt={sorted(vkw_lt)}", flush=True)
+
     # A. Evaluate P2.5 with_hh on VA_SM for exact apples-to-apples baseline
     print("\n--- [1/4] Evaluating existing P2.5 with_hh under VA_SM ---", flush=True)
     _, whh_h07_vasm, _, _ = _eval_split_taes_flexible(vasm_split, "heating_energy", x_whh_tr, train, args.n_jobs, 0.7)
@@ -1541,24 +1671,24 @@ def run_sym_heat(args: argparse.Namespace) -> None:
 
     # B. Train p3_heat_nohh_pure_col07
     print("\n--- [2/4] Training p3_heat_nohh_pure_col07 ---", flush=True)
-    inf_h07_va, h07_va, h07_te, _ = _eval_split_taes_flexible(va_split, "heating_energy", x_nohh_va_tr, train, args.n_jobs, 0.7, x_test_t=x_nohh_va_te)
-    inf_h07_vasm, h07_vasm, _, _ = _eval_split_taes_flexible(vasm_split, "heating_energy", x_nohh_vasm_tr, train, args.n_jobs, 0.7)
-    inf_h07_vc, h07_vc, _, _ = _eval_split_taes_flexible(vc_split, "heating_energy", x_nohh_vc_tr, train, args.n_jobs, 0.7)
+    inf_h07_va, h07_va, h07_te, _ = _eval_split_taes_flexible(va_split, "heating_energy", x_nohh_va_tr, train, args.n_jobs, 0.7, x_test_t=x_nohh_va_te, **vkw_l1_plain)
+    inf_h07_vasm, h07_vasm, _, _ = _eval_split_taes_flexible(vasm_split, "heating_energy", x_nohh_vasm_tr, train, args.n_jobs, 0.7, **vkw_l1_plain)
+    inf_h07_vc, h07_vc, _, _ = _eval_split_taes_flexible(vc_split, "heating_energy", x_nohh_vc_tr, train, args.n_jobs, 0.7, **vkw_l1_plain)
     assert h07_te is not None
 
     # C. Train p3_heat_nohh_pure_lt_huber
     print("\n--- [3/4] Training p3_heat_nohh_pure_lt_huber ---", flush=True)
     inf_hlt_va, hlt_va, hlt_te, hlt_te_raw = _eval_split_taes_flexible(
         va_split, "heating_energy", x_nohh_lt_va_tr, train, args.n_jobs, 0.7, x_test_t=x_nohh_lt_va_te,
-        linear_tree=True, lt_objective="huber", lt_lambda=50.0, lt_min_child=200, lt_max_depth=6, lt_num_leaves=31, lt_huber_alpha=5.0,
+        linear_tree=True, lt_objective="huber", lt_lambda=50.0, lt_min_child=200, lt_max_depth=6, lt_num_leaves=31, lt_huber_alpha=5.0, **vkw_lt,
     )
     inf_hlt_vasm, hlt_vasm, _, _ = _eval_split_taes_flexible(
         vasm_split, "heating_energy", x_nohh_lt_vasm_tr, train, args.n_jobs, 0.7,
-        linear_tree=True, lt_objective="huber", lt_lambda=50.0, lt_min_child=200, lt_max_depth=6, lt_num_leaves=31, lt_huber_alpha=5.0,
+        linear_tree=True, lt_objective="huber", lt_lambda=50.0, lt_min_child=200, lt_max_depth=6, lt_num_leaves=31, lt_huber_alpha=5.0, **vkw_lt,
     )
     inf_hlt_vc, hlt_vc, _, _ = _eval_split_taes_flexible(
         vc_split, "heating_energy", x_nohh_lt_vc_tr, train, args.n_jobs, 0.7,
-        linear_tree=True, lt_objective="huber", lt_lambda=50.0, lt_min_child=200, lt_max_depth=6, lt_num_leaves=31, lt_huber_alpha=5.0,
+        linear_tree=True, lt_objective="huber", lt_lambda=50.0, lt_min_child=200, lt_max_depth=6, lt_num_leaves=31, lt_huber_alpha=5.0, **vkw_lt,
     )
     assert hlt_te is not None and hlt_te_raw is not None
     lt_q4_stats = _cold_q4_sanity_stats(hlt_te_raw, hlt_te, te_out_temps, temp_thresh=2.0)
@@ -1579,9 +1709,9 @@ def run_sym_heat(args: argparse.Namespace) -> None:
             xte2 = xte.copy(); xte2["sym_cool_per_deg"] = vals[2]
         return xf2, xv2, xte2
 
-    inf_sc_va, sc_va, sc_te, _ = _eval_split_taes_custom(va_split, "heating_energy", x_nohh_va_tr, train, args.n_jobs, 0.7, x_test_t=x_nohh_va_te, extra_fit_fn=_add_symcool)
-    inf_sc_vasm, sc_vasm, _, _ = _eval_split_taes_custom(vasm_split, "heating_energy", x_nohh_vasm_tr, train, args.n_jobs, 0.7, extra_fit_fn=_add_symcool)
-    inf_sc_vc, sc_vc, _, _ = _eval_split_taes_custom(vc_split, "heating_energy", x_nohh_vc_tr, train, args.n_jobs, 0.7, extra_fit_fn=_add_symcool)
+    inf_sc_va, sc_va, sc_te, _ = _eval_split_taes_custom(va_split, "heating_energy", x_nohh_va_tr, train, args.n_jobs, 0.7, x_test_t=x_nohh_va_te, extra_fit_fn=_add_symcool, **vkw_l1)
+    inf_sc_vasm, sc_vasm, _, _ = _eval_split_taes_custom(vasm_split, "heating_energy", x_nohh_vasm_tr, train, args.n_jobs, 0.7, extra_fit_fn=_add_symcool, **vkw_l1)
+    inf_sc_vc, sc_vc, _, _ = _eval_split_taes_custom(vc_split, "heating_energy", x_nohh_vc_tr, train, args.n_jobs, 0.7, extra_fit_fn=_add_symcool, **vkw_l1)
 
     # Choose L1 symmetric base: keep symcool ONLY if strictly beats pure on ALL of VA, VA_SM, VC
     use_symcool = (
@@ -1594,6 +1724,37 @@ def run_sym_heat(args: argparse.Namespace) -> None:
     )
     print(f"  SymCool vs Pure L1: pure=({inf_h07_va['pooled_mae']:.5f}/{inf_h07_vasm['pooled_mae']:.5f}/{inf_h07_vc['pooled_mae']:.5f}) vs "
           f"symcool=({inf_sc_va['pooled_mae']:.5f}/{inf_sc_vasm['pooled_mae']:.5f}/{inf_sc_vc['pooled_mae']:.5f}) -> use_symcool={use_symcool}", flush=True)
+
+    # P2 cold-tail extrapolation view (fit Outdoor >= 25F, score held-out households' Outdoor < 25F).
+    cold_view = None
+    if getattr(args, "cold_view", False):
+        cold_split = build_cold_tail_split(va_split, train, 25.0)
+        cold_idx = cold_split["eval_idx"].to_numpy()
+        if use_symcool:
+            _, c_l1, _, _ = _eval_split_taes_custom(cold_split, "heating_energy", x_nohh_va_tr, train, args.n_jobs, 0.7, extra_fit_fn=_add_symcool, **vkw_l1)
+        else:
+            _, c_l1, _, _ = _eval_split_taes_flexible(cold_split, "heating_energy", x_nohh_va_tr, train, args.n_jobs, 0.7, **vkw_l1_plain)
+        _, c_lt, _, _ = _eval_split_taes_flexible(
+            cold_split, "heating_energy", x_nohh_lt_va_tr, train, args.n_jobs, 0.7,
+            linear_tree=True, lt_objective="huber", lt_lambda=50.0, lt_min_child=200, lt_max_depth=6, lt_num_leaves=31, lt_huber_alpha=5.0, **vkw_lt,
+        )
+        y_c = y_h[cold_idx]
+        t_c = train["Outdoor_Temperature"].to_numpy(dtype=np.float64)[cold_idx]
+
+        def _mb(pred: np.ndarray, sub: np.ndarray) -> dict:
+            m = np.isfinite(y_c) & sub
+            return {"n": int(m.sum()), "mae": round(float(np.abs(pred[m] - y_c[m]).mean()), 5), "bias": round(float((pred[m] - y_c[m]).mean()), 4)}
+
+        all_m = np.ones(len(cold_idx), dtype=bool)
+        lt20 = t_c < 20.0
+        blend = 0.5 * c_l1 + 0.5 * c_lt
+        cold_view = {
+            "thresh_f": 25.0, "n_folds": len(cold_split["folds"]),
+            "l1": {"lt25": _mb(c_l1, all_m), "lt20": _mb(c_l1, lt20)},
+            "lt": {"lt25": _mb(c_lt, all_m), "lt20": _mb(c_lt, lt20)},
+            "blend50": {"lt25": _mb(blend, all_m), "lt20": _mb(blend, lt20)},
+        }
+        print(f"[P2 cold view <25F] {cold_view}", flush=True)
 
     # Combine pure symmetric blend (L1 + LT_Huber if lt_safe)
     nohh_raw_va = 0.5 * l1_sym_va + 0.5 * hlt_va if lt_safe else l1_sym_va
@@ -1736,6 +1897,8 @@ def run_sym_heat(args: argparse.Namespace) -> None:
         },
         "sweeps": [item[0] for item in sweeps],
         "gate1b_winner": win_row,
+        "heat_variant": heat_variant,
+        "cold_view": cold_view,
         "elapsed_sec": round(time.time() - t0, 2),
     }
     (out_dir / "sym_heat_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
@@ -2988,6 +3151,8 @@ def main() -> None:
     parser.add_argument("--target", type=str, choices=TARGETS, default="heating_energy")
     parser.add_argument("--export-submissions", action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument("--ignore-pseudo", action="store_true", default=False)
+    parser.add_argument("--heat-variant", choices=list(HEAT_VARIANTS), default="base", help="P2 variant for sym_heat nohh base models")
+    parser.add_argument("--cold-view", action="store_true", default=False, help="sym_heat: also score the <25F cold-tail extrapolation view")
     parser.add_argument("--n-jobs", type=int, default=36)
     args = parser.parse_args()
 

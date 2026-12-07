@@ -1,0 +1,288 @@
+{
+ "variant": "no_id_region",
+ "es_mode": "inner",
+ "colsample": 0.8,
+ "n_features": {
+  "indoor_temperature": 87,
+  "cooling_energy": 77,
+  "heating_energy": 86,
+  "fan_energy": 62
+ },
+ "va": {
+  "indoor_temperature": 0.93798,
+  "cooling_energy": 0.55206,
+  "heating_energy": 2.47802,
+  "fan_energy": 3.23266,
+  "wmae": 1.62774
+ },
+ "vc": {
+  "indoor_temperature": 1.02661,
+  "cooling_energy": 3.15296,
+  "heating_energy": 0.08729,
+  "fan_energy": 3.93858,
+  "wmae": 1.84641
+ },
+ "va_iters": {
+  "indoor_temperature": [
+   967,
+   590,
+   1951,
+   2000,
+   1591
+  ],
+  "cooling_energy": [
+   400,
+   400,
+   400,
+   400,
+   400
+  ],
+  "heating_energy": [
+   34,
+   514,
+   49,
+   860,
+   816
+  ],
+  "fan_energy": [
+   732,
+   1257,
+   684,
+   133,
+   73
+  ]
+ },
+ "vc_iters": {
+  "indoor_temperature": [
+   1727
+  ],
+  "cooling_energy": [
+   400
+  ],
+  "heating_energy": [
+   1
+  ],
+  "fan_energy": [
+   1999
+  ]
+ },
+ "audit_b": {
+  "overall_q4": {
+   "n_q1": 291456,
+   "n_nonq1": 591744,
+   "out_temp_q1": 52.48,
+   "out_temp_nonq1": 51.804,
+   "indoor_temperature": {
+    "q1": 69.7814,
+    "nonq1": 70.0439,
+    "pct_diff": 0.38
+   },
+   "cooling_energy": {
+    "q1": 0.7354,
+    "nonq1": 0.7549,
+    "pct_diff": 2.65
+   },
+   "heating_energy": {
+    "q1": 1.8793,
+    "nonq1": 1.8982,
+    "pct_diff": 1.01
+   },
+   "fan_energy": {
+    "q1": 5.1019,
+    "nonq1": 4.598,
+    "pct_diff": -9.88
+   }
+  },
+  "band_30_50f": {
+   "n_q1": 92229,
+   "n_nonq1": 191416,
+   "out_temp_q1": 40.616,
+   "out_temp_nonq1": 40.375,
+   "indoor_temperature": {
+    "q1": 68.0328,
+    "nonq1": 68.1538,
+    "pct_diff": 0.18
+   },
+   "cooling_energy": {
+    "q1": 0.0165,
+    "nonq1": 0.0235,
+    "pct_diff": 42.34
+   },
+   "heating_energy": {
+    "q1": 3.2446,
+    "nonq1": 3.0693,
+    "pct_diff": -5.4
+   },
+   "fan_energy": {
+    "q1": 4.7295,
+    "nonq1": 4.3035,
+    "pct_diff": -9.01
+   }
+  },
+  "band_30_50f_by_region": {
+   "R2": {
+    "n_q1": 28939,
+    "n_nonq1": 82679,
+    "out_temp_q1": 38.415,
+    "out_temp_nonq1": 38.505,
+    "indoor_temperature": {
+     "q1": 68.4217,
+     "nonq1": 67.9943,
+     "pct_diff": -0.62
+    },
+    "cooling_energy": {
+     "q1": 0.0117,
+     "nonq1": 0.0113,
+     "pct_diff": -3.09
+    },
+    "heating_energy": {
+     "q1": 3.425,
+     "nonq1": 3.3666,
+     "pct_diff": -1.7
+    },
+    "fan_energy": {
+     "q1": 4.9516,
+     "nonq1": 4.9448,
+     "pct_diff": -0.14
+    }
+   },
+   "R3": {
+    "n_q1": 12713,
+    "n_nonq1": 26810,
+    "out_temp_q1": 38.751,
+    "out_temp_nonq1": 38.714,
+    "indoor_temperature": {
+     "q1": 69.8406,
+     "nonq1": 68.1652,
+     "pct_diff": -2.4
+    },
+    "cooling_energy": {
+     "q1": 0.0081,
+     "nonq1": 0.0247,
+     "pct_diff": 202.94
+    },
+    "heating_energy": {
+     "q1": 5.45,
+     "nonq1": 3.2603,
+     "pct_diff": -40.18
+    },
+    "fan_energy": {
+     "q1": 7.7019,
+     "nonq1": 5.7442,
+     "pct_diff": -25.42
+    }
+   },
+   "R4": {
+    "n_q1": 8058,
+    "n_nonq1": 14275,
+    "out_temp_q1": 40.342,
+    "out_temp_nonq1": 40.186,
+    "indoor_temperature": {
+     "q1": 66.506,
+     "nonq1": 67.9529,
+     "pct_diff": 2.18
+    },
+    "cooling_energy": {
+     "q1": 0.0068,
+     "nonq1": 0.0176,
+     "pct_diff": 158.27
+    },
+    "heating_energy": {
+     "q1": 0.8569,
+     "nonq1": 1.3721,
+     "pct_diff": 60.13
+    },
+    "fan_energy": {
+     "q1": 7.6997,
+     "nonq1": 1.8425,
+     "pct_diff": -76.07
+    }
+   },
+   "R5": {
+    "n_q1": 15688,
+    "n_nonq1": 26064,
+    "out_temp_q1": 44.045,
+    "out_temp_nonq1": 44.433,
+    "indoor_temperature": {
+     "q1": 66.6386,
+     "nonq1": 67.4203,
+     "pct_diff": 1.17
+    },
+    "cooling_energy": {
+     "q1": 0.0036,
+     "nonq1": 0.0103,
+     "pct_diff": 183.46
+    },
+    "heating_energy": {
+     "q1": 2.5862,
+     "nonq1": 3.0075,
+     "pct_diff": 16.29
+    },
+    "fan_energy": {
+     "q1": 2.0481,
+     "nonq1": 1.673,
+     "pct_diff": -18.31
+    }
+   },
+   "R6": {
+    "n_q1": 9377,
+    "n_nonq1": 19010,
+    "out_temp_q1": 41.403,
+    "out_temp_nonq1": 41.253,
+    "indoor_temperature": {
+     "q1": 68.2066,
+     "nonq1": 68.4849,
+     "pct_diff": 0.41
+    },
+    "cooling_energy": {
+     "q1": 0.0448,
+     "nonq1": 0.0546,
+     "pct_diff": 21.78
+    },
+    "heating_energy": {
+     "q1": 4.0626,
+     "nonq1": 3.1598,
+     "pct_diff": -22.22
+    },
+    "fan_energy": {
+     "q1": 3.5576,
+     "nonq1": 3.76,
+     "pct_diff": 5.69
+    }
+   },
+   "R8": {
+    "n_q1": 2983,
+    "n_nonq1": 6567,
+    "out_temp_q1": 46.374,
+    "out_temp_nonq1": 46.222,
+    "indoor_temperature": {
+     "q1": 66.3627,
+     "nonq1": 68.5846,
+     "pct_diff": 3.35
+    },
+    "cooling_energy": {
+     "q1": 0.0223,
+     "nonq1": 0.0143,
+     "pct_diff": -35.88
+    },
+    "heating_energy": {
+     "q1": 2.4989,
+     "nonq1": 2.5968,
+     "pct_diff": 3.92
+    },
+    "fan_energy": {
+     "q1": 4.3364,
+     "nonq1": 4.4067,
+     "pct_diff": 1.62
+    }
+   }
+  }
+ },
+ "test_mean": {
+  "indoor_temperature": 69.95724,
+  "cooling_energy": 0.74848,
+  "heating_energy": 1.89194,
+  "fan_energy": 4.7643
+ },
+ "elapsed_sec": 1004.1
+}

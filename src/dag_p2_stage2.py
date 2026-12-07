@@ -945,8 +945,15 @@ def _eval_split_taes_flexible(
     lt_max_depth: int = 6,
     lt_num_leaves: int = 31,
     lt_huber_alpha: float = 5.0,
+    extra_params: dict | None = None,
+    resid_fn=None,
 ) -> tuple[dict, np.ndarray, np.ndarray | None, np.ndarray | None]:
-    """Fit TAES LGBM (standard or linear_tree, optional density-ratio sample_weight)."""
+    """Fit TAES LGBM (standard or linear_tree, optional density-ratio sample_weight).
+
+    ``extra_params`` are passed to ``LGBMRegressor.set_params`` (e.g. monotone constraints).
+    ``resid_fn(fit_idx) -> (base_train, base_test)`` turns the model into a residual model
+    on ``y - base`` (base fitted on the fold's fit rows only); predictions add the base back.
+    """
     t0 = time.time()
     max_iter, es_rounds = TAES_CFG[target]
     eval_idx = split_spec["eval_idx"]
@@ -962,6 +969,12 @@ def _eval_split_taes_flexible(
         y_fit = train.loc[fit_idx, target]
         m_fit = y_fit.notna()
         valid_fit_idx = y_fit.index[m_fit]
+        base_tr = base_te = None
+        y_work = train[target]
+        if resid_fn is not None:
+            base_tr, base_te = resid_fn(np.asarray(valid_fit_idx))
+            y_work = train[target] - pd.Series(base_tr, index=train.index)
+            y_fit = y_work.loc[fit_idx]
 
         sw = None
         if dr_clip is not None:
@@ -982,6 +995,8 @@ def _eval_split_taes_flexible(
             lt_num_leaves=lt_num_leaves,
             lt_huber_alpha=lt_huber_alpha,
         )
+        if extra_params:
+            mdl.set_params(**extra_params)
         if es_rounds > 0:
             y_val_s = train.loc[val_idx, target]
             m_val = y_val_s.notna()
@@ -992,9 +1007,9 @@ def _eval_split_taes_flexible(
             # Keep eval_set strictly unweighted for honest Target-Aware Early Stopping!
             mdl.fit(
                 x_train_t.loc[es_fit_idx],
-                train.loc[es_fit_idx, target],
+                y_work.loc[es_fit_idx],
                 sample_weight=sw_es,
-                eval_set=[(x_train_t.loc[es_val_idx], train.loc[es_val_idx, target])],
+                eval_set=[(x_train_t.loc[es_val_idx], y_work.loc[es_val_idx])],
                 eval_metric="l1",
                 callbacks=[lgb.early_stopping(es_rounds, verbose=False)],
             )
@@ -1006,12 +1021,18 @@ def _eval_split_taes_flexible(
             mdl.fit(x_train_t.loc[valid_fit_idx], y_fit.loc[valid_fit_idx], sample_weight=sw)
             best_iter = int(max_iter)
 
-        p_val = _safe_clip_target(mdl.predict(x_train_t.loc[val_idx]), target)
+        raw_val = mdl.predict(x_train_t.loc[val_idx])
+        if base_tr is not None:
+            raw_val = raw_val + base_tr[np.asarray(val_idx)]
+        p_val = _safe_clip_target(raw_val, target)
         oof.loc[val_idx] = p_val
         fold_maes.append(round(float((train.loc[val_idx, target] - p_val).abs().mean()), 5))
         fold_iters.append(best_iter)
         if x_test_t is not None:
-            fold_test_raw.append(mdl.predict(x_test_t).astype(np.float64))
+            raw_te = mdl.predict(x_test_t).astype(np.float64)
+            if base_te is not None:
+                raw_te = raw_te + base_te
+            fold_test_raw.append(raw_te)
 
     pooled_mae = round(float((train.loc[eval_idx, target] - oof).abs().mean()), 5)
     test_raw_mean: np.ndarray | None = None

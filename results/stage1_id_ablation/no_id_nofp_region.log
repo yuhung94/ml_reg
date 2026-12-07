@@ -1,0 +1,9 @@
+[no_id_nofp_region] indoor_temperature: 77 features, household_id=False
+[no_id_nofp_region] indoor_temperature: VA 1.10113 VC 1.11396 (538s)
+[no_id_nofp_region] cooling_energy: 67 features, household_id=False
+[no_id_nofp_region] cooling_energy: VA 0.55049 VC 3.31462 (619s)
+[no_id_nofp_region] heating_energy: 76 features, household_id=False
+[no_id_nofp_region] heating_energy: VA 2.47761 VC 0.08744 (720s)
+[no_id_nofp_region] fan_energy: 52 features, household_id=False
+[no_id_nofp_region] fan_energy: VA 5.38459 VC 4.78189 (895s)
+[DONE no_id_nofp_region] VA 2.12299 VC 2.08237 (895.0s)
