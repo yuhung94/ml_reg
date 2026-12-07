@@ -133,10 +133,31 @@ python src/reeval_compare.py --run recorded=<原 scratch> --run val=<val 根目�
 ## 產出
 
 - `results/honest_reeval/stage23_compare.json`：三組（紀錄值、`val`、`inner`）champion 與零件分數，以及 test 差異。
-- `submissions/lightgbm_dag_p2_stage3_champion_direct_inner_es.csv`：`inner` 版 Stage 3 champion 的 test 預測。id 順序與原 `lightgbm_dag_p2_stage3_champion_direct.csv` 相同；原檔與紀錄的 npz 最大差 7e-15。這個檔案不在 git 中，**尚未提交 Kaggle**。
+- `submissions/lightgbm_dag_p2_stage3_champion_direct_inner_es.csv`：`inner` 版 Stage 3 champion 的 test 預測。id 順序與原 `lightgbm_dag_p2_stage3_champion_direct.csv` 相同；原檔與紀錄的 npz 最大差 7e-15。這個檔案不在 git 中，已提交 Kaggle（見下節）。
 - 重跑產物（約 350 MB × 2）：
   - 遠端：ws10 `/var/tmp/b13902103/reeval/inner`、ws8 `/var/tmp/b13902103/reeval/val`
   - 本機 session scratchpad 副本，非永久保存
+
+## 6. Kaggle 對照（追加，2026-12-07）
+
+提交前檢查：883,200 列、欄位與 id 順序與原 Stage 3 提交檔相同、無缺值；與原檔的平均絕對差 indoor 0.045、cool ~0、heat 0.038、fan 0.099。
+
+```bash
+kaggle competitions submit -c ntu-115-1-ml-learning-tech-reg-game \
+  -f submissions/lightgbm_dag_p2_stage3_champion_direct_inner_es.csv \
+  -m "Stage3 champion direct, honest inner early stopping (ES_MODE=inner), commit 03c66ff"
+```
+
+| 版本 | VA WMAE | VC WMAE | Public LB | VC − LB |
+|---|---|---|---|---|
+| 紀錄值（評分 fold 早停） | 1.35608 | 1.65907 | 1.68806 | −0.0290 |
+| `inner`（誠實早停） | 1.37460 | 1.68851 | **1.69316**（Ref 59469774） | −0.0047 |
+
+解讀：
+1. 誠實早停版的 LB 比舊版差 +0.0051。CV 的方向正確（VA、VC 都變差），但 VC 的變化（+0.029）大部分是舊 VC 的樂觀偏差，真實的泛化損失只有約 0.005。
+2. 誠實 VC 與 LB 的差距由 0.029 縮小到 0.0047，`inner` VC 可作為較可靠的絕對水準估計。
+3. LB 略差的可能原因：以 8 月內層 holdout 選的樹數，對 test 期間不如以 9 月選的樹數合適（9 月時間上較接近、季節也較像）。也就是舊做法雖然讓 VC 分數樂觀，但選到的樹數本身對 test 略有幫助。
+4. 因此後續 P2.5–P4 的重評應用 `inner` 的分數做**比較與決策**；最終提交時，可考慮在決定好設定後，以最近月份做早停或固定樹數重訓。這點尚未驗證。
 
 ## 限制與未完成
 
