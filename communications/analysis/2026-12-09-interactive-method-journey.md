@@ -13,3 +13,8 @@
 - 目的與範圍：新增從 baseline 至 P3 的主要建模與提交線，略去 P4 跨家族 ensemble、誠實重評線及未入選提交；[演進圖](../journey/leaderboard.html) 顯示 12 個有記錄的 Public LB 與 3 個沒有記錄 LB 的中間模型。資料、模型、前處理、特徵、超參數、驗證、評分與環境沿用各節直接連結的原始紀錄，未重跑或新增實驗。
 - 圖上分開標示模型承接與真正提交，尤其 Stage 1 是 P1 後的新上游底座，不能視為 P1 整體模型退步；分層前後 View A 的切分不同。分數採原版記錄，評分 fold 早停可能偏樂觀；P3 後續 fan refresh 重評未通過。
 - 驗證：`node --check communications/journey/leaderboard.js`；Node DOM stub 檢查 15 個節點、12 個提交點、各來源路徑與圖表和卡片渲染；未執行真實瀏覽器視覺或互動測試。
+
+## 圖表載入修正（2026-12-09）
+
+- 使用者回報提交演進頁沒有圖；原因是圖表腳本的全域 `top` 宣告與瀏覽器既有的 `window.top` 衝突，導致腳本未執行。將腳本置於函式作用域，並為腳本 URL 加版本參數，避免使用快取的舊版。
+- 驗證：`node --check communications/journey/leaderboard.js`；以 Firefox headless 開啟本機 HTML 並檢視截圖，確認 LB 折線圖和下方模型卡片均顯示。未重跑任何實驗或修改資料與指標。

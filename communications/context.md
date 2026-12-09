@@ -4,6 +4,7 @@
 
 | 日期 | 工作與目的 | 狀態 | 主要結果 | 詳細紀錄 |
 | --- | --- | --- | --- | --- |
+| 2026-12-09 | 提交演進圖瀏覽器載入修正 | 完成 | 修正腳本與瀏覽器全域名稱衝突；Firefox headless 截圖確認圖表及卡片顯示 | [詳細紀錄](analysis/2026-12-09-interactive-method-journey.md)｜[開啟演進圖](journey/leaderboard.html) |
 | 2026-12-09 | 原版模型與 leaderboard 提交演進圖 | 完成（本機網頁；未重跑實驗） | 展示 12 個主要實測提交、3 個未記錄 LB 的中間模型，並區分 View A／C 與原版 Public LB | [詳細紀錄](analysis/2026-12-09-interactive-method-journey.md)｜[開啟演進圖](journey/leaderboard.html) |
 | 2026-12-09 | HVAC 方法演進一小時互動導覽 | 完成（本機靜態頁；瀏覽器視覺測試未執行） | 六條方法線、26 個節點，整理原始證據圖、實驗對照、操作示意與後續驗證修正 | [詳細紀錄](analysis/2026-12-09-interactive-method-journey.md)｜[開啟導覽](journey/index.html) |
 | 2026-12-08 | P2.5 週期重置特徵與現有證據視覺化 | 完成（既有結果整理；週期邊界與重置因果效果尚未驗證） | inner 重評 Stage 3 → P2.5 Direct：VA `1.37460 → 1.34075`、VC `1.68851 → 1.67679`；舊版 LB `1.68806 → 1.65101`。週期分桶採舊版結果，不可與 inner 混為同一實驗 | [詳細紀錄](analysis/2026-12-08-p25-reset-evidence.md) |

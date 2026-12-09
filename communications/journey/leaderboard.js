@@ -1,3 +1,4 @@
+(() => {
 'use strict';
 const steps = [
 {id:'baseline',name:'LightGBM 基線',kind:'實測提交',sub:'11 個基本特徵 · 固定 300 棵樹',a:1.71821,c:1.99492,lb:2.15367,what:'用住戶、天氣、設定溫度與時間等基本特徵，分別訓練四個目標的 LightGBM。這是後面比較的起點。',why:'早期單一 9 月切分對冬季暖氣的檢驗不足，之後才補上跨戶的 View A 和其他視角。',src:'../experiments/2026-12-04-multiview-cv-benchmark.md'},
@@ -25,3 +26,5 @@ const points=subs.map((s,i)=>`${x(i)},${y(s.lb)}`).join(' ');const dots=subs.map
 document.querySelector('#chart').innerHTML=`<svg viewBox="0 0 ${width} ${height}" role="group" aria-label="依序呈現 ${subs.length} 個提交的 Public LB 分數">${grid}<polyline points="${points}" fill="none" stroke="#6bd5be" stroke-width="2"/>${dots}<text x="${left}" y="${height-10}" fill="#b0c0c4" font-size="12">數字依提交順序；點選圓點開啟下方詳情</text></svg>`;
 function openStep(el){const node=document.getElementById(el.dataset.step);if(!node)return;node.querySelector('details').open=true;node.scrollIntoView({behavior:'smooth',block:'center'});node.querySelector('.lb-card').classList.add('highlight');setTimeout(()=>node.querySelector('.lb-card').classList.remove('highlight'),1800);}
 document.querySelector('#chart').addEventListener('click',e=>{const el=e.target.closest('[data-step]');if(el)openStep(el)});document.querySelector('#chart').addEventListener('keydown',e=>{const el=e.target.closest('[data-step]');if(el&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openStep(el)}});
+
+})();
