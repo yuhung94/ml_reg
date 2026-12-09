@@ -4,6 +4,7 @@
 
 | 日期 | 工作與目的 | 狀態 | 主要結果 | 詳細紀錄 |
 | --- | --- | --- | --- | --- |
+| 2026-12-09 | HVAC 方法演進一小時互動導覽 | 完成（本機靜態頁；瀏覽器視覺測試未執行） | 六條方法線、26 個節點，整理原始證據圖、實驗對照、操作示意與後續驗證修正 | [詳細紀錄](analysis/2026-12-09-interactive-method-journey.md)｜[開啟導覽](journey/index.html) |
 | 2026-12-08 | P2.5 週期重置特徵與現有證據視覺化 | 完成（既有結果整理；週期邊界與重置因果效果尚未驗證） | inner 重評 Stage 3 → P2.5 Direct：VA `1.37460 → 1.34075`、VC `1.68851 → 1.67679`；舊版 LB `1.68806 → 1.65101`。週期分桶採舊版結果，不可與 inner 混為同一實驗 | [詳細紀錄](analysis/2026-12-08-p25-reset-evidence.md) |
 | 2026-12-07 | Stage 1 冬季合成資料（pseudo label）補齊 134 戶非 Q1 住戶（teacher：`nohh`／`donor`／`phys`／`blend`，權重 0.5／1.0，`ES_MODE=inner`） | 完成（不採用） | 在 VA_SM（只見過夏天的住戶）上，`nohh` 合成資料使帶 ID 的 heating 從 `2.765` 降到 **`2.625`**，冷天偏差由 `−4.8` 縮小到 `−1.5`，test 30–50°F 差距由 `−44%` 縮小到 `−16%～−22%`；但 student 只學到 teacher 本身的水準（`2.613`），而且修正版 View A（有冬季資料、不加合成列的住戶）全部變差 `+0.05～+0.33`，Q1 住戶的 test 預測也被往下拉。`donor`、`phys`、`blend` 都比 `nohh` 差（`phys` 冷天偏差 `−11`）。結論：收益等同依住戶類型分流（P3 EB 已在做），下一步應改善無 ID 模型的冷天低估 | [2026-12-07-s1-pseudo-winter.md](experiments/2026-12-07-s1-pseudo-winter.md) |
 | 2026-12-07 | Stage 1 住戶 ID 消融（有 `household_id` vs 無 ID／加氣候區／再去 10 個住戶指紋欄，`ES_MODE=inner`） | 完成 | `with_id` VA `1.58847`／VC `1.76702` 最好；去掉 ID 使 VA 變差 `+0.039～+0.052`、VC 變差 `+0.067～+0.079`；連同指紋一起去掉更差（fan VA `3.18→5.38`），`climate_region` 無法取代 ID。但 heating 在 test 30–50°F 的 Q1／非 Q1 差距幾乎全部來自 ID：有 ID `−44.4%`，無 ID `−5.4%～−7.9%`。結論：主模型保留 ID 與指紋，heating 維持帶 ID 加無 ID 的 EB 混合 | [2026-12-07-stage1-household-id-ablation.md](experiments/2026-12-07-stage1-household-id-ablation.md) |
