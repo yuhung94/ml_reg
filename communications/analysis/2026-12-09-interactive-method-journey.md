@@ -7,3 +7,9 @@
 - 執行：用瀏覽器開啟 `communications/journey/index.html`；HTML、CSS、JavaScript 及圖均使用相對路徑，不需網路或安裝套件。進度儲存在瀏覽器 localStorage；不支援時仍可閱讀，但不保留進度。
 - 驗證：`node --check communications/journey/data.js`、`node --check communications/journey/app.js`；以 Node DOM stub 測試六條路線、26 個節點的渲染、分支目的地與本地來源／圖檔存在。未能在此環境進行真實瀏覽器視覺及互動測試；靜態驗證不能替代瀏覽器檢查。
 - 限制：以既有彙總值與圖為依據，不重建住戶逐筆資料；圖上的不同驗證視角、早停模式及模型版本不應視為同一組嚴格消融。時間是建議而非測量，跨路線連結提供探索與返回，不宣稱是唯一的歷史因果圖。
+
+## 原版提交演進圖（2026-12-09 追加）
+
+- 目的與範圍：新增從 baseline 至 P3 的主要建模與提交線，略去 P4 跨家族 ensemble、誠實重評線及未入選提交；[演進圖](../journey/leaderboard.html) 顯示 12 個有記錄的 Public LB 與 3 個沒有記錄 LB 的中間模型。資料、模型、前處理、特徵、超參數、驗證、評分與環境沿用各節直接連結的原始紀錄，未重跑或新增實驗。
+- 圖上分開標示模型承接與真正提交，尤其 Stage 1 是 P1 後的新上游底座，不能視為 P1 整體模型退步；分層前後 View A 的切分不同。分數採原版記錄，評分 fold 早停可能偏樂觀；P3 後續 fan refresh 重評未通過。
+- 驗證：`node --check communications/journey/leaderboard.js`；Node DOM stub 檢查 15 個節點、12 個提交點、各來源路徑與圖表和卡片渲染；未執行真實瀏覽器視覺或互動測試。
