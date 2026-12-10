@@ -1,0 +1,9 @@
+[v3_clim_q4_nodoy_reg] features=65 built in 25.1s
+  v3_clim_q4_nodoy_reg D val fold 0: 1.52086 iters={'indoor_temperature': 1048, 'cooling_energy': 400, 'heating_energy': 190, 'fan_energy': 1019}
+=> v3_clim_q4_nodoy_reg D val: 1.52086 (68.0s)
+  v3_clim_q4_nodoy_reg E val fold 0: 1.75671 iters={'indoor_temperature': 687, 'cooling_energy': 400, 'heating_energy': 357, 'fan_energy': 607}
+  v3_clim_q4_nodoy_reg E val fold 1: 1.75938 iters={'indoor_temperature': 282, 'cooling_energy': 400, 'heating_energy': 476, 'fan_energy': 112}
+  v3_clim_q4_nodoy_reg E val fold 2: 1.55429 iters={'indoor_temperature': 468, 'cooling_energy': 400, 'heating_energy': 44, 'fan_energy': 124}
+  v3_clim_q4_nodoy_reg E val fold 3: 1.48777 iters={'indoor_temperature': 582, 'cooling_energy': 400, 'heating_energy': 27, 'fan_energy': 286}
+  v3_clim_q4_nodoy_reg E val fold 4: 1.46866 iters={'indoor_temperature': 194, 'cooling_energy': 400, 'heating_energy': 62, 'fan_energy': 338}
+=> v3_clim_q4_nodoy_reg E val: 1.60665 (204.1s)

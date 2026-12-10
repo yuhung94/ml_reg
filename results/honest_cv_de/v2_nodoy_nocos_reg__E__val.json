@@ -1,0 +1,54 @@
+{
+  "config": "v2_nodoy_nocos_reg",
+  "view": "E",
+  "mode": "val",
+  "n_features": 61,
+  "pooled": {
+    "indoor_temperature": 1.29537,
+    "cooling_energy": 1.19175,
+    "heating_energy": 1.29247,
+    "fan_energy": 2.90137,
+    "weighted_mae": 1.59527
+  },
+  "fold_weighted": [
+    1.7492,
+    1.72494,
+    1.52746,
+    1.53174,
+    1.44499
+  ],
+  "fold_iters": [
+    {
+      "indoor_temperature": 604,
+      "cooling_energy": 400,
+      "heating_energy": 151,
+      "fan_energy": 620
+    },
+    {
+      "indoor_temperature": 964,
+      "cooling_energy": 400,
+      "heating_energy": 296,
+      "fan_energy": 404
+    },
+    {
+      "indoor_temperature": 538,
+      "cooling_energy": 400,
+      "heating_energy": 78,
+      "fan_energy": 262
+    },
+    {
+      "indoor_temperature": 292,
+      "cooling_energy": 400,
+      "heating_energy": 289,
+      "fan_energy": 212
+    },
+    {
+      "indoor_temperature": 307,
+      "cooling_energy": 400,
+      "heating_energy": 36,
+      "fan_energy": 248
+    }
+  ],
+  "lb": 1.85682,
+  "elapsed_sec": 216.1
+}

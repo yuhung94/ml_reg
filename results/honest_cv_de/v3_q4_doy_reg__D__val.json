@@ -1,0 +1,26 @@
+{
+  "config": "v3_q4_doy_reg",
+  "view": "D",
+  "mode": "val",
+  "n_features": 63,
+  "pooled": {
+    "indoor_temperature": 1.12276,
+    "cooling_energy": 1.21429,
+    "heating_energy": 1.18269,
+    "fan_energy": 2.90371,
+    "weighted_mae": 1.50924
+  },
+  "fold_weighted": [
+    1.50924
+  ],
+  "fold_iters": [
+    {
+      "indoor_temperature": 1476,
+      "cooling_energy": 400,
+      "heating_energy": 214,
+      "fan_energy": 139
+    }
+  ],
+  "lb": 1.90012,
+  "elapsed_sec": 77.8
+}

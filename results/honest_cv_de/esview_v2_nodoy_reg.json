@@ -1,0 +1,50 @@
+{
+  "A": {
+    "iters": {
+      "indoor_temperature": 858,
+      "cooling_energy": 400,
+      "heating_energy": 343,
+      "fan_energy": 461
+    },
+    "view_cv": 1.57458,
+    "test_means": {
+      "indoor_temperature": 69.9987,
+      "cooling_energy": 0.8316,
+      "heating_energy": 1.4542,
+      "fan_energy": 4.8872
+    },
+    "file": "submissions/esview_v2_nodoy_reg_A.csv"
+  },
+  "D": {
+    "iters": {
+      "indoor_temperature": 718,
+      "cooling_energy": 400,
+      "heating_energy": 238,
+      "fan_energy": 159
+    },
+    "view_cv": 1.56167,
+    "test_means": {
+      "indoor_temperature": 70.0045,
+      "cooling_energy": 0.8316,
+      "heating_energy": 1.4278,
+      "fan_energy": 4.8803
+    },
+    "file": "submissions/esview_v2_nodoy_reg_D.csv"
+  },
+  "E": {
+    "iters": {
+      "indoor_temperature": 540,
+      "cooling_energy": 400,
+      "heating_energy": 128,
+      "fan_energy": 216
+    },
+    "view_cv": 1.62978,
+    "test_means": {
+      "indoor_temperature": 70.0261,
+      "cooling_energy": 0.8316,
+      "heating_energy": 1.3743,
+      "fan_energy": 4.8647
+    },
+    "file": "submissions/esview_v2_nodoy_reg_E.csv"
+  }
+}

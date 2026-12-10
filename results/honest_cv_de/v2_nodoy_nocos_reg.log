@@ -1,0 +1,9 @@
+[v2_nodoy_nocos_reg] features=61 built in 24.8s
+  v2_nodoy_nocos_reg D val fold 0: 1.48126 iters={'indoor_temperature': 1451, 'cooling_energy': 400, 'heating_energy': 248, 'fan_energy': 1055}
+=> v2_nodoy_nocos_reg D val: 1.48126 (76.9s)
+  v2_nodoy_nocos_reg E val fold 0: 1.74920 iters={'indoor_temperature': 604, 'cooling_energy': 400, 'heating_energy': 151, 'fan_energy': 620}
+  v2_nodoy_nocos_reg E val fold 1: 1.72494 iters={'indoor_temperature': 964, 'cooling_energy': 400, 'heating_energy': 296, 'fan_energy': 404}
+  v2_nodoy_nocos_reg E val fold 2: 1.52746 iters={'indoor_temperature': 538, 'cooling_energy': 400, 'heating_energy': 78, 'fan_energy': 262}
+  v2_nodoy_nocos_reg E val fold 3: 1.53174 iters={'indoor_temperature': 292, 'cooling_energy': 400, 'heating_energy': 289, 'fan_energy': 212}
+  v2_nodoy_nocos_reg E val fold 4: 1.44499 iters={'indoor_temperature': 307, 'cooling_energy': 400, 'heating_energy': 36, 'fan_energy': 248}
+=> v2_nodoy_nocos_reg E val: 1.59527 (216.1s)

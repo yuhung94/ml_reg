@@ -12,6 +12,12 @@ Views (all on train.csv only):
 * ``A``: region-load stratified View A (val = Q1 rows of held-out households; others' Q1 in fit).
 * ``B``: Q2–Q3 -> Q1 (no household has same-season targets in fit; cold-season extrapolation).
 * ``C``: Jan–Aug -> September (forward in time).
+* ``D``: Jan + Jun–Sep -> Feb–May (time block; Feb–May is the most test-like period by adversarial
+  validation, see communications/experiments/2026-12-10-postprocess-refit-av.md). No household has
+  same-period targets in fit, as in the real task.
+* ``E``: household-masked Feb–May: 5 folds over households active by May; fold households lose all
+  Jan–May rows from fit (they are seen only in summer) and are scored on Feb–May. Other households'
+  Feb–May rows stay in fit, so same-period cross-household information is available (optimistic).
 
 Usage::
 
@@ -121,6 +127,36 @@ def build_views(train: pd.DataFrame, test: pd.DataFrame) -> dict[str, list[dict]
             "inner_val_idx": idx[inner_val],
         })
 
+    feb_may = ((ts >= "2017-02-01") & (ts < "2017-06-01")).to_numpy()
+    jan_may = (ts < "2017-06-01").to_numpy()
+    jun = ((ts >= "2017-06-01") & (ts < "2017-07-01")).to_numpy()
+    fit_d = ~feb_may
+    folds_d = [{
+        "fold": 0,
+        "fit_idx": idx[fit_d],
+        "val_idx": idx[feb_may],
+        "inner_fit_idx": idx[fit_d & ~jun],
+        "inner_val_idx": idx[jun],
+    }]
+    hh_fm = np.array(sorted(set(hh[feb_may])))
+    reg = np.array([region_map.get(int(h), -1) for h in hh_fm])
+    order_e = hh_fm[np.lexsort((hh_fm, reg))]
+    fold_of = {int(h): i % 5 for i, h in enumerate(order_e)}
+    folds_e = []
+    for k in range(5):
+        val_hh = [h for h, f in fold_of.items() if f == k]
+        inner_hh = [h for h, f in fold_of.items() if f == (k + 1) % 5]
+        in_val = np.isin(hh, val_hh)
+        in_inner = np.isin(hh, inner_hh)
+        fit_mask = ~(in_val & jan_may)
+        folds_e.append({
+            "fold": k,
+            "fit_idx": idx[fit_mask],
+            "val_idx": idx[in_val & feb_may],
+            "inner_fit_idx": idx[fit_mask & ~(in_inner & jan_may)],
+            "inner_val_idx": idx[fit_mask & in_inner & feb_may],
+        })
+
     fit_b = ~q1
     folds_b = [{
         "fold": 0,
@@ -137,13 +173,13 @@ def build_views(train: pd.DataFrame, test: pd.DataFrame) -> dict[str, list[dict]
         "inner_fit_idx": idx[fit_c & ~aug],
         "inner_val_idx": idx[aug],
     }]
-    for folds in (folds_a, folds_b, folds_c):
+    for folds in (folds_a, folds_b, folds_c, folds_d, folds_e):
         for f in folds:
             assert np.intersect1d(f["fit_idx"], f["val_idx"]).size == 0
             assert np.isin(f["inner_fit_idx"], f["fit_idx"]).all()
             assert np.isin(f["inner_val_idx"], f["fit_idx"]).all()
             assert np.intersect1d(f["inner_fit_idx"], f["inner_val_idx"]).size == 0
-    return {"A": folds_a, "B": folds_b, "C": folds_c}
+    return {"A": folds_a, "B": folds_b, "C": folds_c, "D": folds_d, "E": folds_e}
 
 
 def _model(n_estimators: int, params: dict, n_jobs: int) -> lgb.LGBMRegressor:

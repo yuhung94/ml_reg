@@ -1,0 +1,9 @@
+[hvac_all] features=18 built in 31.6s
+  hvac_all D val fold 0: 1.57790 iters={'indoor_temperature': 1117, 'cooling_energy': 400, 'heating_energy': 244, 'fan_energy': 319}
+=> hvac_all D val: 1.57790 (57.9s)
+  hvac_all E val fold 0: 1.91825 iters={'indoor_temperature': 488, 'cooling_energy': 400, 'heating_energy': 247, 'fan_energy': 145}
+  hvac_all E val fold 1: 1.79444 iters={'indoor_temperature': 921, 'cooling_energy': 400, 'heating_energy': 237, 'fan_energy': 260}
+  hvac_all E val fold 2: 1.69210 iters={'indoor_temperature': 225, 'cooling_energy': 400, 'heating_energy': 93, 'fan_energy': 168}
+  hvac_all E val fold 3: 1.53891 iters={'indoor_temperature': 640, 'cooling_energy': 400, 'heating_energy': 93, 'fan_energy': 109}
+  hvac_all E val fold 4: 1.56941 iters={'indoor_temperature': 261, 'cooling_energy': 400, 'heating_energy': 159, 'fan_energy': 139}
+=> hvac_all E val: 1.70370 (203.3s)

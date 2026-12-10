@@ -1,0 +1,9 @@
+[baseline] features=11 built in 30.8s
+  baseline D val fold 0: 1.66489 iters={'indoor_temperature': 530, 'cooling_energy': 400, 'heating_energy': 187, 'fan_energy': 223}
+=> baseline D val: 1.66489 (34.5s)
+  baseline E val fold 0: 1.94444 iters={'indoor_temperature': 645, 'cooling_energy': 400, 'heating_energy': 294, 'fan_energy': 245}
+  baseline E val fold 1: 1.86288 iters={'indoor_temperature': 888, 'cooling_energy': 400, 'heating_energy': 123, 'fan_energy': 120}
+  baseline E val fold 2: 1.62530 iters={'indoor_temperature': 1491, 'cooling_energy': 400, 'heating_energy': 38, 'fan_energy': 276}
+  baseline E val fold 3: 1.56771 iters={'indoor_temperature': 1037, 'cooling_energy': 400, 'heating_energy': 25, 'fan_energy': 228}
+  baseline E val fold 4: 1.59394 iters={'indoor_temperature': 301, 'cooling_energy': 400, 'heating_energy': 72, 'fan_energy': 144}
+=> baseline E val: 1.72032 (269.4s)

@@ -1,0 +1,9 @@
+[v3_q4_doy_reg] features=63 built in 43.4s
+  v3_q4_doy_reg D val fold 0: 1.50924 iters={'indoor_temperature': 1476, 'cooling_energy': 400, 'heating_energy': 214, 'fan_energy': 139}
+=> v3_q4_doy_reg D val: 1.50924 (77.8s)
+  v3_q4_doy_reg E val fold 0: 1.74056 iters={'indoor_temperature': 853, 'cooling_energy': 400, 'heating_energy': 816, 'fan_energy': 135}
+  v3_q4_doy_reg E val fold 1: 1.71730 iters={'indoor_temperature': 807, 'cooling_energy': 400, 'heating_energy': 217, 'fan_energy': 250}
+  v3_q4_doy_reg E val fold 2: 1.47354 iters={'indoor_temperature': 908, 'cooling_energy': 400, 'heating_energy': 16, 'fan_energy': 296}
+  v3_q4_doy_reg E val fold 3: 1.42851 iters={'indoor_temperature': 644, 'cooling_energy': 400, 'heating_energy': 45, 'fan_energy': 992}
+  v3_q4_doy_reg E val fold 4: 1.46654 iters={'indoor_temperature': 175, 'cooling_energy': 400, 'heating_energy': 88, 'fan_energy': 322}
+=> v3_q4_doy_reg E val: 1.56731 (307.0s)
