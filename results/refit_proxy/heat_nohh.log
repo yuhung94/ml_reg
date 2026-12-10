@@ -1,0 +1,28 @@
+[Episode Features] built (2198400, 35) in 13.32s
+[Episode Features] built (2198400, 35) in 11.20s
+[Episode Features] built (1315200, 35) in 5.98s
+[heat_nohh k=0] sub j=1 rows=1256160 mae=2.25904 (37s)
+[heat_nohh k=0] sub j=2 rows=1255584 mae=2.23854 (73s)
+[heat_nohh k=0] sub j=3 rows=1256448 mae=2.28875 (106s)
+[heat_nohh k=0] sub j=4 rows=1258224 mae=2.19151 (144s)
+{"target": "heat_nohh", "fold": 0, "n_val": 30000, "n_trees": 952, "single_mean": 2.244459065588561, "foldavg4": 2.2300337122341167, "full_s0": 2.207780145823648, "full_s1": 2.2082710104238994, "full_s01": 2.2073734886296887, "elapsed_sec": 213.6}
+[heat_nohh k=1] sub j=0 rows=1256160 mae=2.58532 (34s)
+[heat_nohh k=1] sub j=2 rows=1256544 mae=2.55113 (71s)
+[heat_nohh k=1] sub j=3 rows=1257408 mae=2.56160 (108s)
+[heat_nohh k=1] sub j=4 rows=1259184 mae=2.51055 (148s)
+{"target": "heat_nohh", "fold": 1, "n_val": 28971, "n_trees": 952, "single_mean": 2.5521509033825502, "foldavg4": 2.5411078616932974, "full_s0": 2.512037675960031, "full_s1": 2.5013072261853044, "full_s01": 2.5062885005038553, "elapsed_sec": 221.6}
+[heat_nohh k=2] sub j=0 rows=1255584 mae=2.32943 (37s)
+[heat_nohh k=2] sub j=1 rows=1256544 mae=2.32559 (74s)
+[heat_nohh k=2] sub j=3 rows=1256832 mae=2.31237 (108s)
+[heat_nohh k=2] sub j=4 rows=1258608 mae=2.35127 (142s)
+{"target": "heat_nohh", "fold": 2, "n_val": 29616, "n_trees": 952, "single_mean": 2.3296672961294806, "foldavg4": 2.318311266836801, "full_s0": 2.3292095307809255, "full_s1": 2.3296201104945133, "full_s01": 2.3291032458863805, "elapsed_sec": 214.5}
+[heat_nohh k=3] sub j=0 rows=1256448 mae=2.32485 (35s)
+[heat_nohh k=3] sub j=1 rows=1257408 mae=2.34262 (70s)
+[heat_nohh k=3] sub j=2 rows=1256832 mae=2.28514 (111s)
+[heat_nohh k=3] sub j=4 rows=1259472 mae=2.31363 (151s)
+{"target": "heat_nohh", "fold": 3, "n_val": 28721, "n_trees": 952, "single_mean": 2.316561457451943, "foldavg4": 2.289336572188784, "full_s0": 2.270477976732948, "full_s1": 2.266814920128208, "full_s01": 2.268362071226568, "elapsed_sec": 235.8}
+[heat_nohh k=4] sub j=0 rows=1258224 mae=2.45786 (32s)
+[heat_nohh k=4] sub j=1 rows=1259184 mae=2.46696 (70s)
+[heat_nohh k=4] sub j=2 rows=1258608 mae=2.49502 (105s)
+[heat_nohh k=4] sub j=3 rows=1259472 mae=2.69330 (138s)
+{"target": "heat_nohh", "fold": 4, "n_val": 26615, "n_trees": 952, "single_mean": 2.528283824064591, "foldavg4": 2.5230053154464662, "full_s0": 2.405404173930232, "full_s1": 2.4073476085416137, "full_s01": 2.4062520837883365, "elapsed_sec": 209.3}

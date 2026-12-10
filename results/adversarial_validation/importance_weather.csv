@@ -1,0 +1,13 @@
+,gain_share
+out_r168_mean,0.29
+out_r24_min,0.2477
+out_r24_mean,0.1305
+hum_r24_mean,0.1227
+out_r24_max,0.073
+hum,0.0322
+out_minus_hsp,0.0317
+out,0.0208
+hour_utc,0.0203
+out_d4,0.0154
+out_minus_csp,0.0118
+out_d1,0.0037

@@ -1,0 +1,9 @@
+[Episode Features] built (2198400, 35) in 10.18s
+[Episode Features] built (1315200, 35) in 5.88s
+[indoor k=2] sub j=0 rows=1255584 mae=0.92004 (204s)
+[indoor k=2] sub j=1 rows=1256544 mae=0.91616 (430s)
+[indoor k=2] sub j=3 rows=1256832 mae=0.90088 (659s)
+[indoor k=2] sub j=4 rows=1258608 mae=0.90028 (881s)
+{"target": "indoor", "fold": 2, "n_val": 29616, "n_trees": 1645, "single_mean": 0.9093411147336276, "foldavg4": 0.9022597461750458, "full_s0": 0.9142784003866353, "full_s1": 0.9037951419459941, "full_s01": 0.9053722651631723, "elapsed_sec": 1348.5}
+[indoor k=3] sub j=0 rows=1256448 mae=0.79479 (232s)
+[indoor k=3] sub j=1 rows=1257408 mae=0.78867 (462s)

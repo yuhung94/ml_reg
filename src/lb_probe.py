@@ -37,6 +37,11 @@ T = ["indoor_temperature", "cooling_energy", "heating_energy", "fan_energy"]
 W = {"indoor_temperature": 0.4, "cooling_energy": 0.2, "heating_energy": 0.2, "fan_energy": 0.2}
 BASE = ROOT / "submissions/p4_cross_family_ensemble_champion.csv"
 BASE_LB = 1.58583  # Ref 59438313
+# Heating probes sit on P4 + zero thresholds (src/postprocess_zero.py), whose LB must be measured
+# once (score key "p4_zero_thr"); indoor is identical in both bases, so indoor probes keep the P4 base.
+BASE_ZERO = ROOT / "submissions/p4_zero_thr.csv"
+ZERO_KEY = "p4_zero_thr"
+HEAT_ON_ZERO = True
 OOF = Path("/var/tmp/b13902103/reeval/inner/p3_work/p3_champion_oof.npz")
 OUT = ROOT / "submissions/probes"
 
@@ -205,14 +210,18 @@ def probe_name(q: str, i: int) -> str:
 
 
 def make(day: int) -> None:
-    base = pd.read_csv(BASE)
+    bases = {"p4": pd.read_csv(BASE)}
+    if HEAT_ON_ZERO:
+        bases["zero"] = pd.read_csv(BASE_ZERO)
     te, q1 = load_meta()
-    assert (base.id.to_numpy() == te.id.to_numpy()).all()
+    for b in bases.values():
+        assert (b.id.to_numpy() == te.id.to_numpy()).all()
     OUT.mkdir(parents=True, exist_ok=True)
     todo = DAY1 if day == 1 else [(q, i) for q in PLAN for i in range(len(PLAN[q][3])) if (q, i) not in DAY1]
     for q, i in todo:
         tgt, sub, kind, vals = PLAN[q]
         m = subset_mask(te, q1, sub)
+        base = bases["zero"] if (HEAT_ON_ZERO and tgt == "heating_energy") else bases["p4"]
         df = apply(base, tgt, m, kind, vals[i])
         for t in T[1:]:
             assert (df[t] >= 0).all()
@@ -226,9 +235,11 @@ def make(day: int) -> None:
 def fit(scores_path: Path, write: bool) -> None:
     sc = json.loads(scores_path.read_text())  # {"probe_name": lb_score, ...}
     te, q1 = load_meta()
-    base = pd.read_csv(BASE)
+    use_zero = HEAT_ON_ZERO and ZERO_KEY in sc
+    base = pd.read_csv(BASE_ZERO if use_zero else BASE)
     eps = ref_shape()
     final = base.copy()
+    start_lb = sc[ZERO_KEY] if use_zero else BASE_LB
     total = 0.0
     report = {}
     fits = {}
@@ -239,7 +250,11 @@ def fit(scores_path: Path, write: bool) -> None:
         if not all(n in sc for n in names):
             report[q] = "incomplete"
             continue
-        dl = [sc[n] - BASE_LB for n in names]
+        ref_lb = sc[ZERO_KEY] if (use_zero and tgt == "heating_energy") else BASE_LB
+        if HEAT_ON_ZERO and tgt == "heating_energy" and not use_zero:
+            report[q] = f"needs {ZERO_KEY} score (heating probes are on the zero-threshold base)"
+            continue
+        dl = [sc[n] - ref_lb for n in names]
         m = subset_mask(te, q1, sub)
         if kind == "scale":
             xs, ys = [1.0, *vals], [0.0, *dl]
@@ -276,7 +291,8 @@ def fit(scores_path: Path, write: bool) -> None:
         final = apply(final, tgt, m, kind, v)
         total += g
         report[q] = {"param": round(v, 4), "pred_dLB": round(g, 5), "probe_dLB": [round(x, 5) for x in dl]}
-    report["pred_final_LB"] = round(BASE_LB + total, 5)
+    report["start_LB"] = round(start_lb, 5)
+    report["pred_final_LB"] = round(start_lb + total, 5)
     print(json.dumps(report, indent=2))
     if write:
         p = ROOT / "submissions/p4_lbprobe_calibrated.csv"

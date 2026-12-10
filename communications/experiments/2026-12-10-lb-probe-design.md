@@ -65,6 +65,10 @@ Score 是各目標 MAE 的加權和，所以只改一個（目標, 列子集）�
 2. 預設用法：2 次 `heat_q1`、1 次最終校準提交（驗證預測 LB），剩 2 次保留。若室溫偏差很大，可改為拆分 `nonq1` 與 `q1` 的室溫偏移。
 3. 最終勾選：校準版加 P4 原版作為保險。
 
+## 基準調整（同日）
+
+暖氣 probe 改以 `submissions/p4_zero_thr.csv`（P4 加零值門檻）為基準，需另外提交一次以取得其 LB；室溫 probe 不變。見 [2026-12-10-postprocess-refit-av.md](2026-12-10-postprocess-refit-av.md)。
+
 ## 結果
 
 尚未提交，等待 LB 分數。
