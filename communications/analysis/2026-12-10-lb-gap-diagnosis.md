@@ -49,3 +49,4 @@ OMP_NUM_THREADS=4 taskset -c 0-3 .venv/bin/python src/gap_diagnosis_probe.py
 - 沒有 test 標籤，以上推論都不是 Q4 實際誤差。
 - 未確認 public／private 的切分方式與每日提交上限；若 public 不是隨機抽樣，LB probe 的結果可能無法推廣到 private。
 - 未訓練或驗證新模型。
+- 後續查核（同日）：比賽規則禁止任何外部資料，也禁止識別或還原原始資料集來源；ecobee 外部資料方向不可採用，本文件只保留 A（LB probe）與 B（夏季 UA 移轉）。
