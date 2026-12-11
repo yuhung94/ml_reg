@@ -1,5 +1,9 @@
 # 工作紀錄總覽
 
+2026-12-11：完成競賽報告圖表排版調整與帳號更正為 `b13902103_鄭宇宏`；其餘文字未修改。詳見 [報告紀錄](submission-guide/2026-12-11-competition-note.md)。
+
+2026-12-11：完成競賽報告 [competition_note.tex](../../competition_note.tex) 與 [competition_note.pdf](../../competition_note.pdf)（以 `p4_zero_thr_kal_lam015_w100.csv` 與 `p4_zero_thr.csv` 為主軸，參考 `note_example.pdf` 結構撰寫高階方法與結果；未重跑實驗）。詳見 [報告紀錄](submission-guide/2026-12-11-competition-note.md)。
+
 2026-12-11：完成兩份建議最終提交的 [互動倒推導覽](submission-guide/index.html)，從四個預測目標逐層展開後處理、模型與特徵；未重跑實驗。詳見 [工作紀錄](submission-guide/2026-12-11-guide-record.md)。
 
 此文件索引使用者要求 agent 執行的實驗、分析與相關研究。詳細紀錄依主題存放於本目錄的子目錄中。

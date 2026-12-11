@@ -1,0 +1,312 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xeCJK}
+\setCJKmainfont{Noto Sans CJK HK}
+\setCJKsansfont{Noto Sans CJK HK}
+\setCJKmonofont{Noto Sans CJK HK}
+\usepackage{fontspec}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{placeins}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.85}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\usepackage{enumitem}
+\usepackage{hyperref}
+
+\renewcommand{\figurename}{圖}
+\renewcommand{\tablename}{表}
+
+\definecolor{primary}{HTML}{1E3A8A}
+\definecolor{accent}{HTML}{0F766E}
+\definecolor{softbg}{HTML}{F1F5F9}
+\definecolor{bordergray}{HTML}{CBD5E1}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=primary,
+  urlcolor=accent,
+  pdftitle={NTU 115-1 機器學習技法競賽：住宅 HVAC 溫度與耗能預測報告}
+}
+
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+
+\begin{document}
+
+\begin{center}
+  {\Large \textbf{NTU 115-1 機器學習技法競賽}} \\[0.25em]
+  {\LARGE \textbf{「住宅 HVAC 溫度與耗能預測」報告}} \\[0.8em]
+  \begin{tabular}{|l|l|}
+    \hline
+    \textbf{帳號} & \texttt{b13902103\_}鄭宇宏 \\
+    \hline
+    \textbf{最終提交（主選）} & \texttt{p4\_zero\_thr\_kal\_lam015\_w100.csv}（Public Weighted MAE: \textbf{1.57172}） \\
+    \hline
+    \textbf{最終提交（保險）} & \texttt{p4\_zero\_thr.csv}（Public Weighted MAE: \textbf{1.58116}） \\
+    \hline
+  \end{tabular}
+\end{center}
+
+\vspace{0.5em}
+
+\section{硬體規格 (CPU, RAM, GPU)}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{運算節點}：系上工作站叢集（\texttt{ws1}--\texttt{ws10}，純 CPU 叢集，無 GPU）
+  \item \textbf{CPU}：Dual Intel Xeon Platinum 8352V @ 2.10\,GHz（每節點 144 邏輯核心）
+  \item \textbf{RAM}：每節點 755\,GiB
+\end{itemize}
+
+\section{軟體規格 (OS, software)}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{作業系統}：Linux
+  \item \textbf{程式語言與主要套件}：Python 3.12（\texttt{lightgbm 4.6.0}、\texttt{catboost 1.2.10}、\texttt{xgboost 3.4.1}、\texttt{torch 2.15.0+cpu}、\texttt{scikit-learn 1.6.0}、\texttt{pandas 2.2.3}、\texttt{numpy 2.1.3}、\texttt{scipy 1.18.1}）
+\end{itemize}
+
+\section{資料前處理與特徵工程}
+
+\subsection*{A. 資料結構與核心挑戰}
+本競賽要求利用 200 戶住宅在 2017 年前三季（1--9 月，每 30 分鐘一筆，共 1,315,200 筆）的氣象與溫控器設定資料，預測第四季（10--12 月，共 883,200 筆）的四個目標：\textbf{室內溫度}（\texttt{indoor\_temperature}，權重 40\%）、\textbf{冷氣耗能}（\texttt{cooling\_energy}，20\%）、\textbf{暖氣耗能}（\texttt{heating\_energy}，20\%）與\textbf{風扇耗能}（\texttt{fan\_energy}，20\%），評分指標為四目標之加權平均絕對誤差（Weighted MAE）。
+
+透過探索性資料分析（EDA），我們歸納出三個決定整體建模策略的關鍵資料特性（見圖~\ref{fig:eda_cov} 與圖~\ref{fig:eda_ood}）：
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{階梯式加入與冬季冷啟動問題}：訓練集僅有 33\%（66 戶）包含第一季（Q1）冬季資料，其餘 \textbf{67\%（134 戶）完全沒有冬季觀測紀錄}；但測試集為秋冬季（Q4），約 24.3\% 的測試室外氣溫低於該住戶在訓練集見過的最低溫。若模型過度依賴 \texttt{household\_id} 記憶季節均值，會嚴重低估這 134 戶的冬季暖氣需求。
+  \item \textbf{高度零膨脹與離散物理邊界}：冷氣（70.0\% 為 0）、暖氣（整體 95.1\% 為 0，1 月為 57.1\%）與風扇（44.8\% 為 0）皆呈高度零膨脹；且風扇運轉上限為 30 分鐘、數值以 0.25 分鐘為最小刻度。相對地，室內溫度為高度連續的物理狀態（相鄰 30 分鐘自相關係數達 0.988）。
+  \item \textbf{缺失值處理原則}：訓練集有 1,936 筆目標值缺失，僅在計算損失函數與訓練時過濾，在計算時序滑動特徵前仍保留完整 30 分鐘時間軸以維持連續性；特徵本身缺值率極低（$< 0.5\%$）。
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{communications/eda/figures/01_panel_coverage.png}
+  \caption{資料面板時間覆蓋與 200 戶階梯式加入結構（67\% 住戶缺乏 Q1 冬季紀錄）}
+  \label{fig:eda_cov}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{communications/eda/figures/02_outdoor_temp_shift_ood.png}
+  \caption{跨季節室外溫度分佈偏移與單戶冷季外推（OOD）比例分析}
+  \label{fig:eda_ood}
+\end{figure}
+
+\FloatBarrier
+\subsection*{B. 特徵工程設計}
+為使模型具備跨季節外推能力並捕捉建築熱力學動態，我們建構了以下幾類物理特徵：
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{溫差與死區（Deadband）控制特徵}：計算室外溫度與冷／暖氣設定點之差（$\text{Out} - \text{CoolSetpoint}$、$\text{HeatSetpoint} - \text{Out}$）、設定點死區寬度（$\text{CoolSetpoint} - \text{HeatSetpoint}$），以及設定點階躍變化量（前後時間步的設定溫度差，用以捕捉使用者調整溫控器的瞬間）。
+  \item \textbf{多尺度熱慣性特徵}：由於建築物牆體與室內空氣具備蓄熱效應，我們沿著每戶連續時間軸計算室外溫度與溫濕度指標的指數移動平均（EMA，涵蓋約 6 小時、24 小時、48 小時尺度）及滾動統計量，並計算「即時室外溫度與長期均溫之差」以反映升降溫趨勢。
+  \item \textbf{週期重置與運轉軌跡特徵}：針對溫控器開關週期，追蹤「距離上次設定點／排程切換的時間步數」與「自由浮動期間的累積溫差」，幫助模型判斷設備是否處於剛切換排程或剛啟動的過渡期。
+  \item \textbf{週期時間編碼與避免單調時間洩漏}：採用小時與星期的 $\sin/\cos$ 週期編碼，並透過日峰值對齊消除 200 戶跨北美多時區的 UTC 相位差。\textbf{關鍵避坑}：我們刻意移除單調遞增的 \texttt{dayofyear} 特徵——雖然保留該特徵在交叉驗證（CV）上分數較好，但因 Q4 為未見過的年底時段，移除它反而讓 Public LB 大幅改善 \textbf{0.05125}。
+  \item \textbf{氣候分群與去個人化對稱特徵}：由於資料未提供真實地理位置，我們利用 200 戶在測試集同期（Q4 共 4,416 個時間點）室外溫度的兩兩逐時平均絕對溫差（最近鄰相關係數中位數高達 0.9957），執行 \textbf{Ward 階層分群}將住戶劃分為 8 個氣候區（\texttt{R1}--\texttt{R8}），並以 2D MDS 空間視覺化驗證（見圖~\ref{fig:eda_clim}）。每個氣候區皆同時包含有 Q1 冬季資料與缺 Q1 資料的住戶，因此可作為交叉驗證分層依據；此外，針對缺乏冬季資料的暖氣預測與時序神經網路，額外建立「移除 \texttt{household\_id} 與住戶指紋」的對稱特徵版本，強迫模型學習跨住戶可遷移的物理規律。
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{communications/eda/figures/14_region_map_and_q1_coverage.png}
+  \caption{200 戶室外氣象 2D MDS 空間分佈與八大氣候分區（\texttt{R1}--\texttt{R8}）冬季樣本覆蓋診斷}
+  \label{fig:eda_clim}
+\end{figure}
+
+\section{模型 / 演算法}
+
+\subsection*{A. 模型選擇、驗證與架構設計}
+
+\subsubsection*{1. 多視角交叉驗證策略（Multi-View CV）}
+由於時間外推與冬季缺失住戶的雙重挑戰，傳統隨機 K-Fold 會產生嚴重的同日跨戶洩漏並高估表現。因此我們設計三個互補的驗證視角共同把關：
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{氣候分層 5-Fold CV}：對有完整四季或冬季資料的住戶進行分層切分，評估各目標在全年（含冬季）的整體表現。
+  \item \textbf{夏季遮蔽 CV（模擬冷啟動）}：刻意遮蔽驗證折住戶的 1--5 月冬季資料，僅保留 6--9 月作為訓練，直接模擬「僅看過夏天的 134 戶在面對冷季時的誤差」。
+  \item \textbf{9 月時間切分盲測}：以 1--8 月訓練、預測 9 月，檢驗純時間向後外推的穩定度。
+\end{itemize}
+此外，由於競賽指標為 Weighted MAE，所有回歸模型皆直接以 \textbf{L1 / MAE} 作為訓練損失函數。
+
+\subsubsection*{2. 三階段因果串接架構（3-Stage Causal DAG / Stacking）}
+四個目標並非彼此獨立，而是存在明確的物理因果關係：室內溫度與冷／暖氣的啟動狀態決定了實際耗能，而鼓風機風扇則直接受冷暖氣運轉連動（冷暖氣開啟時風扇幾乎必轉，僅約 21\% 為單純開風扇的排程）。若將四個目標完全獨立預測，容易出現「預測冷暖氣有開但風扇為 0」或「忽略熱狀態耦合」的矛盾。
+
+因此，我們採用\textbf{三階段因果串接（DAG Stacking）}取代平行預測（整體流程如圖~\ref{fig:arch} 所示）：
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Stage 1（先驗與開關機率預估）}：先以無洩漏 Out-of-Fold（OOF）方式預估「冷氣開啟機率 $P(\text{cool}>0)$」、「暖氣開啟機率 $P(\text{heat}>0)$」、「對稱無 ID 暖氣基準」以及基礎室溫趨勢，作為下游階段的物理先驗輸入。
+  \item \textbf{Stage 2（室內溫度與冷、暖氣主預測）}：
+    \begin{itemize}[leftmargin=1.2em]
+      \item \textbf{室內溫度（Kalman 狀態空間平滑）}：單純逐點直接回歸（Direct）容易忽略室溫在時間軸上的高度連續性。我們訓練時間差分模型預測每 30 分鐘的溫度變化量 $\Delta T$，並結合\textbf{Kalman 狀態空間平滑（Anchor Rollout）}：每一步輸出為 $(1-\lambda)\cdot (\hat{T}_{t-1} + \Delta \hat{T}_t) + \lambda \cdot \hat{T}^{\text{anchor}}_t$，將物理動態推進與直接預測錨點融合，有效消除長期滾動漂移並大幅壓低室溫誤差。
+      \item \textbf{冷氣耗能}：結合 Stage 1 開啟機率閘門（低於門檻直接歸零），減少零膨脹區間的誤報。
+      \item \textbf{暖氣耗能（Empirical Bayes 縮減與極寒線性外推）}：針對 134 戶缺乏冬季資料的問題，同時訓練「含住戶 ID 的個人化模型」與「不含住戶 ID 的對稱通用模型」，再依各住戶在訓練集的正暖氣樣本數進行 \textbf{Empirical Bayes（經驗貝氏縮減）}加權融合——冬季樣本越少的住戶越依賴通用物理模型，反之則保留個人化習慣。同時在樹模型末梢引入 \texttt{linear\_tree} 與 Huber 損失，改善極低溫區間（$<25^\circ\text{F}$）的線性外推能力。
+    \end{itemize}
+  \item \textbf{Stage 3（下游風扇耦合與殘差學習）}：將 Stage 2 預測出的室溫與冷／暖氣耗能代入物理連動公式，零訓練即可算出基礎風扇運轉量（\texttt{fan\_phys}）；接著訓練下游模型學習實際風扇耗能與物理基準之間的殘差（並與直接預測模型融合），最後套用雙峰邊界閘門（過濾微小啟動雜訊與飽和區間）並對齊 0.25 分鐘物理刻度。
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{communications/figures/dag_ensemble_architecture.png}
+  \caption{三階段因果串接（DAG Stacking）、跨家族融合與後處理整體架構圖}
+  \label{fig:arch}
+\end{figure}
+
+\FloatBarrier
+\subsubsection*{3. 跨家族異質模型融合（Cross-Family Ensemble）}
+單一模型家族（如僅用 LightGBM）容易受限於軸對齊切分的同質性偏置，因此我們引入四種架構完全正交的模型家族進行跨家族融合：
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{LightGBM}：Leaf-wise 梯度提升決策樹，擅長捕捉高維交互作用，並於暖氣冷尾搭配 \texttt{linear\_tree}。
+  \item \textbf{CatBoost}：對稱遺忘樹（Symmetric Trees），對類別特徵與雜訊具較強正則化效果。
+  \item \textbf{XGBoost}：Depth-wise 直方圖決策樹（\texttt{hist}），在冷氣耗能與風扇上與 LightGBM 形成強互補。
+  \item \textbf{PyTorch 時序神經網路（Dilated 1D-CNN + Bi-GRU）}：完全不輸入 \texttt{household\_id} 的對稱連續序列架構（含膨脹卷積與雙向 GRU，並以物理基準作為線性 Anchor），能直接沿時間軸平滑學習熱慣性與開關脈衝。
+\end{itemize}
+（註：我們亦評估過 CatBoost 在各目標的表現，並透過多視角 CV 嚴格把關，最終僅保留在各目標上能同步改善三視角 CV 的家族組合。）
+
+\subsubsection*{4. 針對 MAE 的後處理（Zero-Thresholding）}
+當多個 L1 模型進行加權平均時，等於在平均多個條件中位數。在設備實際關閉（真實值為 0）的時段，只要少數模型預測出小幅正值，平均後就會變成「微小的正數」，這在 MAE 指標下會累積可觀的誤差。因此我們在三個 CV 視角上搜尋安全門檻，將過小的預測值直接歸零：\textbf{冷氣 $< 1.5$、暖氣 $< 2.0$、風扇 $< 1.5$ 皆設為 $0$}，同時確保所有耗能 $\ge 0$、風扇 $\le 30$。
+
+\subsection*{B. 最終兩份提交檔組成與參數配置}
+最終選定的兩份提交檔在冷氣、暖氣、風扇的預測與後處理流程完全一致，差異僅在於「室內溫度」的 Kalman 平滑強度與混合比重：
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{\texttt{p4\_zero\_thr.csv}（保險最終版，Public LB 1.58116）}：採用前述三階段因果串接與跨家族模型融合的完整輸出，並套用「零值門檻歸零後處理」（將冷氣 $<1.5$、暖氣 $<2.0$、風扇 $<1.5$ 的微小正預測值歸零）。室內溫度維持預設混合：50\% 直接模型與 50\% Kalman 狀態空間平滑（平滑錨點係數 $\lambda = 0.35$）。
+  \item \textbf{\texttt{p4\_zero\_thr\_kal\_lam015\_w100.csv}（主選最終版，Public LB 1.57172）}：冷氣、暖氣、風扇與零值門檻後處理皆與 \texttt{p4\_zero\_thr.csv} 相同，僅針對室內溫度調整 Kalman 平滑參數：將平滑錨點係數 $\lambda$ 由 $0.35$ 調降至 $\mathbf{0.15}$（每步僅保留 15\% 的直接模型錨點、85\% 依賴物理狀態遞推），並將 Kalman 平滑輸出的混合權重 $w$ 提高至 $\mathbf{1.00}$（100\% 採用 Kalman 平滑結果，取代原本的 50\% 混合）。
+\end{itemize}
+
+表~\ref{tab:ensemble} 彙整兩份提交檔在四個預測目標上的模型融合配置：
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabularx}{\textwidth}{p{3.0cm} p{5.5cm} X}
+    \toprule
+    \textbf{預測目標（權重）} & \textbf{融合模型家族與權重} & \textbf{核心機制與後處理} \\
+    \midrule
+    \textbf{室內溫度}（40\%） &
+      \textbf{主選版（\texttt{lam015\_w100}）}：\newline
+      100\% Kalman v2 Rollout\newline
+      （錨點為 $0.80\,\text{LightGBM} + 0.20\,\text{PyTorch}$）\newline
+      \textbf{保險版（\texttt{p4\_zero\_thr}）}：\newline
+      $0.50\,\text{LightGBM} + 0.50\,\text{Kalman v2}$ &
+      Kalman 平滑係數 $\lambda$：主選版調降至 $\lambda = 0.15$（更仰賴狀態空間連續推進）；保險版維持 $\lambda = 0.35$。 \\
+    \midrule
+    \textbf{冷氣耗能}（20\%） &
+      $0.75\,\text{XGBoost} + 0.25\,\text{PyTorch Seq}$ &
+      搭配開啟機率閘門 $P(\text{cool}>0) \ge 0.45$；後處理將 $< 1.5$ 歸零。 \\
+    \midrule
+    \textbf{暖氣耗能}（20\%） &
+      $1.00\,\text{LightGBM}$ &
+      Empirical Bayes 混合個人化與對稱無 ID 模型（平滑參數 $K=150$）+ 開啟機率閘門 $P(\text{heat}>0) \ge 0.40$；後處理將 $< 2.0$ 歸零。 \\
+    \midrule
+    \textbf{風扇耗能}（20\%） &
+      $0.25\,\text{LightGBM} + 0.25\,\text{XGBoost} + 0.50\,\text{PyTorch Seq}$ &
+      以 Stage 3 物理殘差＋直接預測為基底並與滾動預測各半融合；套用雙峰邊界閘門、0.25 刻度對齊，後處理將 $< 1.5$ 歸零。 \\
+    \bottomrule
+  \end{tabularx}
+  \caption{最終兩份選定提交檔之四目標跨家族融合與後處理配置}
+  \label{tab:ensemble}
+\end{table}
+
+在主要超參數方面：樹模型（LightGBM / XGBoost / CatBoost）皆採用 L1/MAE 損失、學習率 $0.04\text{--}0.05$、行列抽樣正則化（$0.7\text{--}0.8$）與 Early Stopping；PyTorch 時序模型採用 96 小時滑動視窗（192 步）、隱藏維度 96、4 層膨脹殘差卷積接雙層 Bi-GRU，以 AdamW 與餘弦退火學習率訓練 10 個 epochs。
+
+\section{結果說明}
+
+從初期簡單基線出發，透過「特徵物理化與移除單調時間」、「因果 DAG 三階段串接」、「週期重置與 Kalman 狀態空間平滑」、「對稱無 ID 暖氣修正」、「跨家族異質融合」與「零值門檻及 Kalman 強度調校」，我們在 Kaggle Public Leaderboard 上的 Weighted MAE 由最初的 \textbf{2.15367} 穩定下降至最終最佳的 \textbf{1.57172}（累積降幅達 \textbf{0.58195}，相對誤差降低 \textbf{27.0\%}）。表~\ref{tab:progression} 與圖~\ref{fig:prog} 展示各主要里程碑的演進成果。
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabularx}{\textwidth}{p{5.4cm} r r X}
+    \toprule
+    \textbf{階段 / 方法里程碑} & \textbf{Public LB} & \textbf{單步改善} & \textbf{關鍵突破說明} \\
+    \midrule
+    1. LightGBM 初始基線 & 2.15367 & --- & 9 月時間切分基線 \\
+    2. 基礎物理特徵與 5-Fold CV & 2.10320 & $-0.05047$ & 加入死區、溫差與 Early Stopping \\
+    3. 熱慣性特徵工程 v2 & 1.93369 & $-0.16951$ & 加入多尺度滑動均溫與目標感知早停 \\
+    4. 氣候分層切分 + 移除 \texttt{dayofyear} & 1.84887 & $-0.08482$ & 消除日期單調特徵造成的 Q4 外推偏差 \\
+    5. 三階段因果 DAG 串接 & 1.68806 & $-0.16081$ & 改用「室溫$\rightarrow$冷暖$\rightarrow$風扇」物理因果與殘差學習 \\
+    6. 週期重置 + Kalman 平滑 & 1.61464 & $-0.07342$ & 追蹤開關重置軌跡並導入室溫狀態空間滾動 \\
+    7. 對稱暖氣 EB 混合 + Kalman v2 & 1.59451 & $-0.02013$ & 修正 134 戶無冬季資料的暖氣低估，跌破 1.60 \\
+    8. 跨家族異質模型融合 & 1.58583 & $-0.00868$ & 融合 LGBM、XGBoost 與 PyTorch 時序模型 \\
+    \midrule
+    \textbf{9a. 保險最終版（\texttt{p4\_zero\_thr.csv}）} & \textbf{1.58116} & $-0.00467$ & 套用三視角 CV 選出的零值門檻歸零後處理 \\
+    \textbf{9b. 主選最終版（\texttt{...\_kal\_lam015\_w100.csv}）} & \textbf{1.57172} & $-0.00944$ & 提高 Kalman 平滑權重（$w=1.0,\ \lambda=0.15$） \\
+    \bottomrule
+  \end{tabularx}
+  \caption{Kaggle Public Leaderboard（Weighted MAE，越低越好）關鍵里程碑演進表}
+  \label{tab:progression}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[scale=0.85]
+    % Axes
+    \draw[->, thick] (0,0) -- (11.2,0) node[right, font=\small] {演進階段};
+    \draw[->, thick] (0,0) -- (0,4.8) node[above, font=\small] {Public LB (Weighted MAE)};
+    % Grid and Y labels (1.50 to 2.20 -> map y = (val - 1.50) * 6.0)
+    \foreach \val/\ypos in {1.50/0, 1.60/0.6, 1.70/1.2, 1.80/1.8, 1.90/2.4, 2.00/3.0, 2.10/3.6, 2.20/4.2} {
+      \draw[gray!25, dashed] (0,\ypos) -- (10.8,\ypos);
+      \node[left, font=\footnotesize] at (0,\ypos) {\val};
+    }
+    % Points: x = 1..10
+    % 1: 2.15367 -> 3.922
+    % 2: 2.10320 -> 3.619
+    % 3: 1.93369 -> 2.602
+    % 4: 1.84887 -> 2.093
+    % 5: 1.68806 -> 1.128
+    % 6: 1.61464 -> 0.688
+    % 7: 1.59451 -> 0.567
+    % 8: 1.58583 -> 0.515
+    % 9: 1.58116 -> 0.487
+    % 10: 1.57172 -> 0.430
+    \coordinate (p1) at (0.8, 3.922);
+    \coordinate (p2) at (1.9, 3.619);
+    \coordinate (p3) at (3.0, 2.602);
+    \coordinate (p4) at (4.1, 2.093);
+    \coordinate (p5) at (5.2, 1.128);
+    \coordinate (p6) at (6.3, 0.688);
+    \coordinate (p7) at (7.4, 0.567);
+    \coordinate (p8) at (8.5, 0.515);
+    \coordinate (p9) at (9.6, 0.487);
+    \coordinate (p10) at (10.7, 0.430);
+
+    \draw[very thick, primary] (p1) -- (p2) -- (p3) -- (p4) -- (p5) -- (p6) -- (p7) -- (p8) -- (p9) -- (p10);
+
+    \foreach \p in {p1,p2,p3,p4,p5,p6,p7,p8} {
+      \fill[primary] (\p) circle (2.8pt);
+    }
+    \fill[accent] (p9) circle (3.5pt);
+    \fill[red!80!black] (p10) circle (4pt);
+
+    % Value labels
+    \node[above, font=\scriptsize] at (p1) {2.154};
+    \node[above right, font=\scriptsize] at (p2) {2.103};
+    \node[above right, font=\scriptsize] at (p3) {1.934};
+    \node[above right, font=\scriptsize] at (p4) {1.849};
+    \node[above right, font=\scriptsize] at (p5) {1.688};
+    \node[above, font=\scriptsize] at (p6) {1.615};
+    \node[above, font=\scriptsize] at (p7) {1.595};
+    \node[above, font=\scriptsize] at (p8) {1.586};
+    \node[below, font=\scriptsize, accent] at (p9) {\textbf{1.581}};
+    \node[above, font=\scriptsize, red!80!black] at (p10) {\textbf{1.572}};
+
+    % X labels
+    \foreach \x/\lbl in {0.8/基線, 1.9/FE1, 3.0/FE2, 4.1/去DOY, 5.2/DAG, 6.3/Kalman, 7.4/EB對稱, 8.5/Ensemble, 9.6/零門檻, 10.7/主選} {
+      \node[below, font=\scriptsize, rotate=25, anchor=east] at (\x, -0.05) {\lbl};
+    }
+  \end{tikzpicture}
+  \caption{Public Leaderboard Weighted MAE 演進曲線（累積降幅 $-27.0\%$）}
+  \label{fig:prog}
+\end{figure}
+
+\clearpage
+\section{其他（心得與建議）}
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{領域物理知識與因果結構比單純堆疊模型更關鍵}：本次成績最大的幾次躍進（$-0.17$、$-0.16$、$-0.07$），皆來自理解建築熱慣性、溫控器開關脈衝與「室溫$\rightarrow$冷暖氣$\rightarrow$風扇」的物理因果鏈，而非盲目調整超參數。
+  \item \textbf{對抗季節偏移與冷啟動的關鍵設計}：由於 67\% 住戶在訓練集缺少冬季紀錄，若讓模型記住住戶 ID 會產生嚴重偏差。透過「移除單調時間特徵」、「對稱無 ID 特徵」與「Empirical Bayes 經驗貝氏縮減」，我們讓模型能在缺乏冬季資料的住戶上安全地借用通用物理規律。
+  \item \textbf{本地驗證（CV）與實際測試（LB）的差異與雙提交策略}：我們觀察到本地 CV（偏重 Q1 內插與 9 月暖季）低估了測試集 Q4 室內溫度的時間連貫性——當降低 Kalman 平滑係數 $\lambda$ 並提高狀態空間滾動比重時，CV 略微變差，但 Public LB 卻持續改善（於 $\lambda=0.15$ 達最佳 \textbf{1.57172}；再降至 $0.10$ 則轉差至 $1.57393$）。考量 $\lambda=0.15$ 係透過 Public LB 選出，為兼顧最佳成績與抗過擬合風險，最終同時選定 \texttt{p4\_zero\_thr\_kal\_lam015\_w100.csv}（主選，\textbf{1.57172}）與完全不依賴 LB 調參的 \texttt{p4\_zero\_thr.csv}（保險，\textbf{1.58116}）作為最終提交。
+\end{enumerate}
+
+\end{document}
