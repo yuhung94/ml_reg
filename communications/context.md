@@ -1,5 +1,7 @@
 # 工作紀錄總覽
 
+2026-12-14：整理專案預備公開發布（`main` 分支）：更新 [README.md](../README.md)、[requirements.txt](../requirements.txt)、[.gitignore](../.gitignore)，並於 [competition_note.tex](../competition_note.tex)／[competition_note.pdf](../competition_note.pdf) 補記最終結果——兩份選定提交為 `p4_zero_thr_kal_lam015_w100.csv`（Public `1.57172`）與 `p4_zero_thr.csv`（Public `1.58116`），而 `p4_zero_thr_kal_lam010_w100.csv`（`p4_zero_thr` + indoor Kalman λ=0.10, share=1.0）取得 **Private LB `1.59087`（Rank 5）**。
+
 2026-12-11：完成競賽報告圖表排版調整與帳號更正為 `b13902103_鄭宇宏`；其餘文字未修改。詳見 [報告紀錄](submission-guide/2026-12-11-competition-note.md)。
 
 2026-12-11：完成競賽報告 [competition_note.tex](../../competition_note.tex) 與 [competition_note.pdf](../../competition_note.pdf)（以 `p4_zero_thr_kal_lam015_w100.csv` 與 `p4_zero_thr.csv` 為主軸，參考 `note_example.pdf` 結構撰寫高階方法與結果；未重跑實驗）。詳見 [報告紀錄](submission-guide/2026-12-11-competition-note.md)。

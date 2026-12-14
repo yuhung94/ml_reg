@@ -54,6 +54,8 @@
     \hline
     \textbf{最終提交（保險）} & \texttt{p4\_zero\_thr.csv}（Public Weighted MAE: \textbf{1.58116}） \\
     \hline
+    \textbf{Private LB 最佳} & \texttt{p4\_zero\_thr\_kal\_lam010\_w100.csv}（Private: \textbf{1.59087}, Rank 5） \\
+    \hline
   \end{tabular}
 \end{center}
 
@@ -306,7 +308,7 @@
 \begin{enumerate}[leftmargin=1.5em]
   \item \textbf{領域物理知識與因果結構比單純堆疊模型更關鍵}：本次成績最大的幾次躍進（$-0.17$、$-0.16$、$-0.07$），皆來自理解建築熱慣性、溫控器開關脈衝與「室溫$\rightarrow$冷暖氣$\rightarrow$風扇」的物理因果鏈，而非盲目調整超參數。
   \item \textbf{對抗季節偏移與冷啟動的關鍵設計}：由於 67\% 住戶在訓練集缺少冬季紀錄，若讓模型記住住戶 ID 會產生嚴重偏差。透過「移除單調時間特徵」、「對稱無 ID 特徵」與「Empirical Bayes 經驗貝氏縮減」，我們讓模型能在缺乏冬季資料的住戶上安全地借用通用物理規律。
-  \item \textbf{本地驗證（CV）與實際測試（LB）的差異與雙提交策略}：我們觀察到本地 CV（偏重 Q1 內插與 9 月暖季）低估了測試集 Q4 室內溫度的時間連貫性——當降低 Kalman 平滑係數 $\lambda$ 並提高狀態空間滾動比重時，CV 略微變差，但 Public LB 卻持續改善（於 $\lambda=0.15$ 達最佳 \textbf{1.57172}；再降至 $0.10$ 則轉差至 $1.57393$）。考量 $\lambda=0.15$ 係透過 Public LB 選出，為兼顧最佳成績與抗過擬合風險，最終同時選定 \texttt{p4\_zero\_thr\_kal\_lam015\_w100.csv}（主選，\textbf{1.57172}）與完全不依賴 LB 調參的 \texttt{p4\_zero\_thr.csv}（保險，\textbf{1.58116}）作為最終提交。
+  \item \textbf{本地驗證（CV）與實際測試（LB）的差異與雙提交策略}：我們觀察到本地 CV（偏重 Q1 內插與 9 月暖季）低估了測試集 Q4 室內溫度的時間連貫性——當降低 Kalman 平滑係數 $\lambda$ 並提高狀態空間滾動比重時，CV 略微變差，但 Public LB 卻持續改善（於 $\lambda=0.15$ 達最佳 \textbf{1.57172}；再降至 $0.10$ 則轉差至 $1.57393$）。考量 $\lambda=0.15$ 係透過 Public LB 選出，為兼顧最佳成績與抗過擬合風險，最終同時選定 \texttt{p4\_zero\_thr\_kal\_lam015\_w100.csv}（主選，\textbf{1.57172}）與完全不依賴 LB 調參的 \texttt{p4\_zero\_thr.csv}（保險，\textbf{1.58116}）作為最終提交。賽後 Private Leaderboard 結果亦顯示，強化狀態空間滾動確實能有效推廣至 Q4 測試集：\texttt{p4\_zero\_thr\_kal\_lam010\_w100.csv}（$\lambda=0.10, w=1.0$）取得 \textbf{Private Weighted MAE 1.59087（Rank 5）}。
 \end{enumerate}
 
 \end{document}

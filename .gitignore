@@ -4,6 +4,9 @@ data/raw/*
 submissions/*
 !submissions/.gitkeep
 *.zip
+*.npz
+results/kalman_lambda/run.log
+note_example.pdf
 
 # Python and notebooks
 __pycache__/
