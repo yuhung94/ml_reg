@@ -2,7 +2,9 @@
 
 Kaggle competition: <https://www.kaggle.com/competitions/ntu-115-1-ml-learning-tech-reg-game>
 
-> **Technical Report**: See [`competition_note.pdf`](competition_note.pdf) ([LaTeX source](competition_note.tex)) for the full 7-page write-up of the problem analysis, 3-stage causal DAG architecture, cross-family ensemble, and validation findings.
+> **Technical Report & Pipeline**:
+> - Full 7-page technical report: [`competition_note.pdf`](competition_note.pdf) ([LaTeX source](competition_note.tex))
+> - Final submission code walkthrough: [`docs/pipeline.md`](docs/pipeline.md) *(this `main` branch keeps only the finalized pipeline modules; all exploratory EDA, ablation, and probe scripts are preserved on `exp/hvac-dag-p2`)*
 
 ## Final Results
 
