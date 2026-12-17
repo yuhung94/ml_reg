@@ -4,7 +4,7 @@ Kaggle competition: <https://www.kaggle.com/competitions/ntu-115-1-ml-learning-t
 
 > **Technical Report & Pipeline**:
 > - Full 7-page technical report: [`competition_note.pdf`](competition_note.pdf) ([LaTeX source](competition_note.tex))
-> - Final submission code walkthrough: [`docs/pipeline.md`](docs/pipeline.md) *(this `main` branch keeps only the finalized pipeline modules; all exploratory EDA, ablation, and probe scripts are preserved on `exp/hvac-dag-p2`)*
+> - Final submission code walkthrough: [`docs/pipeline.md`](docs/pipeline.md) *(this `main` branch keeps the 21 modules used by the finalized pipeline; exploratory EDA, ablation, and probe scripts are preserved on `exp/hvac-dag-p2`)*
 
 ## Final Results
 
@@ -22,26 +22,26 @@ Evaluation metric: **Weighted MAE** $= 0.4 \cdot \text{MAE}(\text{indoor\_temper
 
 1. **EDA & OOD Structure** ([`docs/dataset.md`](docs/dataset.md), [`communications/eda/eda_report.md`](communications/eda/eda_report.md)):
    - 200 households at 30-minute intervals (`train`: Jan–Sep, `test`: Q4 Oct–Dec).
-   - 134/200 households joined after Q1 and have no winter training data, causing severe cold-weather extrapolation and household-ID overfitting risks.
-2. **Multi-View Honest Validation** ([`src/cv_eval.py`](src/cv_eval.py), [`src/cv_stratified.py`](src/cv_stratified.py), [`src/honest_cv.py`](src/honest_cv.py)):
-   - **View A**: 8-climate-region stratified 5-fold CV.
-   - **VA_SM**: Summer-masked 5-fold CV simulating households without winter records.
-   - **View C**: September temporal holdout.
-   - Inner-fold Target-Aware Early Stopping (`ES_MODE=inner`) and removal of monotonic `dayofyear` features.
+   - 134/200 (67%) households joined after Q1 and have no winter training data; 24.3% of Test Q4 timestamps are colder than the household's training minimum.
+2. **Multi-View Honest Validation** ([`src/cv_eval.py`](src/cv_eval.py), [`src/cv_stratified.py`](src/cv_stratified.py), [`src/es_policy.py`](src/es_policy.py)):
+   - **View A**: 8-climate-region stratified 5-fold CV (all final main models are trained under this split).
+   - **VA_SM**: Summer-masked 5-fold CV simulating the 89 Jun–Sep households without winter records.
+   - **View C**: September temporal holdout, plus **Audit B** checking 30–50°F Test Q4 mean symmetry.
+   - Inner-fold Target-Aware Early Stopping (`ES_MODE=inner`) and removal of monotonic `dayofyear` features (`-0.05125` Public LB).
 3. **3-Stage Causal DAG & Physics-Informed Modeling**:
-   - **Stage 1** ([`src/hvac_stage1_features.py`](src/hvac_stage1_features.py)): Exogenous thermal RC, solar, psychrometric, and degree-day features.
-   - **Stage 2 & P2.5** ([`src/dag_p2_stage2.py`](src/dag_p2_stage2.py), [`src/p25_episode_trajectory.py`](src/p25_episode_trajectory.py)): Causal ordering (`indoor -> cooling / heating -> fan`), household-ID-free symmetric winter classifiers, Empirical Bayes shrinkage for heating, `linear_tree + Huber` cold-tail extrapolation, and episode-reset trajectory features.
-   - **Stage 3** ([`src/dag_p2_stage3_fan.py`](src/dag_p2_stage3_fan.py)): Equipment physics baseline (`fan_phys`) + residual GBDT + bimodal boundary gates.
+   - **Stage 1** ([`src/hvac_stage1_features.py`](src/hvac_stage1_features.py)): Exogenous thermal RC, solar, psychrometric, and degree-day features generating leak-free OOF proxies.
+   - **Stage 2 & P2.5** ([`src/dag_p2_stage2.py`](src/dag_p2_stage2.py), [`src/p25_episode_trajectory.py`](src/p25_episode_trajectory.py)): Causal ordering (`indoor / cooling / heating -> fan`, strictly excluding `s1_fan` feedback), household-ID-free symmetric winter classifiers (`nohh`), Empirical Bayes shrinkage (`EB_K150_tau40`) for heating, `linear_tree + Huber` cold-tail extrapolation, and episode-reset trajectory features.
+   - **Stage 3** ([`src/dag_p2_stage3_fan.py`](src/dag_p2_stage3_fan.py)): Equipment physics baseline (`fan_phys`) + cross-family residual models + bimodal boundary gates (`< 0.20 -> 0`, `>= 0.65 -> 30`) and `0.25`-min tick rounding.
 4. **P3/P4 Cross-Family Ensemble & Post-Processing**:
-   - **Cross-Family Ensemble** ([`src/p4_ensemble.py`](src/p4_ensemble.py), [`src/p4_gbdt_models.py`](src/p4_gbdt_models.py), [`src/p4_pytorch_seq.py`](src/p4_pytorch_seq.py)): Per-target blend of LightGBM, XGBoost, CatBoost, PyTorch sequence model, and Kalman v2 state-space rollout for indoor temperature.
-   - **Post-Processing** ([`src/postprocess_zero.py`](src/postprocess_zero.py), [`src/kalman_lambda.py`](src/kalman_lambda.py)): L1 blend zero-thresholding (`cooling < 1.5`, `heating < 2.0`, `fan < 1.5` $\to 0$) and Kalman $\lambda$ / share tuning.
+   - **Cross-Family Ensemble** ([`src/p4_ensemble.py`](src/p4_ensemble.py), [`src/p4_gbdt_models.py`](src/p4_gbdt_models.py), [`src/p4_pytorch_seq.py`](src/p4_pytorch_seq.py)): Per-target blend of LightGBM, XGBoost, **SeqNet (1D-CNN + Bi-GRU, PyTorch)**, and **Kalman v2** state-space $\Delta T$ rollout for indoor temperature (CatBoost trained as comparison family).
+   - **Post-Processing** ([`src/postprocess_zero.py`](src/postprocess_zero.py), [`src/kalman_lambda.py`](src/kalman_lambda.py)): L1 blend zero-thresholding (`cooling < 1.5`, `heating < 2.0`, `fan < 1.5` $\to 0$) and Kalman $\lambda$ / share tuning (`lam=0.15, kal_w=1.0`).
 
 ## Repository Structure
 
 - [`competition_note.pdf`](competition_note.pdf) / [`competition_note.tex`](competition_note.tex): Final 7-page competition report.
-- `src/`: Training, feature engineering, validation, ensembling, and post-processing scripts.
-- `communications/`: Detailed experiment logs, EDA reports, error analyses, and interactive guides (indexed in [`communications/context.md`](communications/context.md)).
-- `docs/`: Dataset schema and split documentation ([`docs/dataset.md`](docs/dataset.md)).
+- `src/`: 21 modular scripts for validation, feature engineering, 3-stage DAG training, ensembling, and post-processing.
+- `communications/`: Detailed experiment logs, EDA reports, error analyses, and figures (indexed in [`communications/context.md`](communications/context.md)).
+- `docs/`: Dataset schema ([`docs/dataset.md`](docs/dataset.md)) and end-to-end final pipeline guide ([`docs/pipeline.md`](docs/pipeline.md)).
 - `results/`: Saved CV summaries, probe scores, and logs (large `.npz` prediction caches are git-ignored).
 - `data/raw/` & `submissions/`: Competition CSVs and generated submissions (git-ignored).
 
