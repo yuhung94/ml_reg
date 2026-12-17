@@ -1,22 +1,37 @@
 # NTU 115-1 ML Learning Tech Regression Game
 
-Kaggle competition: <https://www.kaggle.com/competitions/ntu-115-1-ml-learning-tech-reg-game>
+Kaggle competition: [https://www.kaggle.com/competitions/ntu-115-1-ml-learning-tech-reg-game](https://www.kaggle.com/competitions/ntu-115-1-ml-learning-tech-reg-game)
 
-> **Technical Report & Pipeline**:
-> - Full 7-page technical report: [`competition_note.pdf`](competition_note.pdf) ([LaTeX source](competition_note.tex))
-> - Final submission code walkthrough: [`docs/pipeline.md`](docs/pipeline.md) *(this `main` branch keeps the 21 modules used by the finalized pipeline; exploratory EDA, ablation, and probe scripts are preserved on `exp/hvac-dag-p2`)*
+> **Start Here**:
+>
+> - **Visual Modeling Trajectory & Takeaways (GitHub-native)**: [`REPORT.md`](REPORT.md) *(recommended 5-min read with embedded figures & links to code/logs)*
+> - **Formal 7-page Technical Paper**: [`competition_note.pdf`](competition_note.pdf) ([LaTeX source](competition_note.tex))
+> - **Final 21-Module Code Walkthrough**: [`docs/pipeline.md`](docs/pipeline.md) *(this `main` branch keeps the 21 modules used by the finalized pipeline; exploratory EDA, ablation, and probe scripts are preserved on `exp/hvac-dag-p2`)*
 
 ## Final Results
 
 Evaluation metric: **Weighted MAE** $= 0.4 \cdot \text{MAE}(\text{indoor\_temperature}) + 0.2 \cdot \text{MAE}(\text{cooling\_energy}) + 0.2 \cdot \text{MAE}(\text{heating\_energy}) + 0.2 \cdot \text{MAE}(\text{fan\_energy})$.
 
-| Submission | Description | Public LB | Private LB |
-| --- | --- | ---: | ---: |
-| `p4_zero_thr_kal_lam015_w100.csv` | **Final Selected (Primary)**: P4 ensemble + zero-threshold + indoor Kalman ($\lambda=0.15, w=1.0$) | **1.57172** | — |
-| `p4_zero_thr.csv` | **Final Selected (Backup)**: P4 ensemble + zero-threshold (default indoor $\lambda=0.35, w=0.5$) | 1.58116 | — |
-| `p4_zero_thr_kal_lam010_w100.csv` | P4 ensemble + zero-threshold + indoor Kalman ($\lambda=0.10, w=1.0$) | 1.57393 | **1.59087 (Rank 5)** |
+| Submission                          | Description                                                                                                |         Public LB |                 Private LB |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------: | -------------------------: |
+| `p4_zero_thr_kal_lam015_w100.csv` | **Final Selected (Primary)**: P4 ensemble + zero-threshold + indoor Kalman ($\lambda=0.15, w=1.0$) | **1.57172** | **1.59087 (Rank 5)** |
+| `p4_zero_thr.csv`                 | **Final Selected (Backup)**: P4 ensemble + zero-threshold (default indoor $\lambda=0.35, w=0.5$)   |           1.58116 |                            |
+| `p4_zero_thr_kal_lam010_w100.csv` | P4 ensemble + zero-threshold + indoor Kalman ($\lambda=0.10, w=1.0$)                                     |           1.57393 |                            |
 
-*(Initial LightGBM baseline Public LB: `2.15367` → Final best Public LB: `1.57172`, Private LB: `1.59087`, Rank 5.)*
+*(Initial LightGBM baseline Public LB: `2.15367` → Final best Public LB: `1.57172`, Private LB: `1.59087`, Rank 5. See [`REPORT.md`](REPORT.md) for the full visual narrative and failed-idea log.)*
+
+### Trajectory at a Glance
+
+| Milestone                            |             Public LB | Key Change                                                                                                                                                                                          |
+| ------------------------------------ | --------------------: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Baseline LightGBM                    |           `2.15367` | Raw features, September split ([`src/baseline.py`](src/baseline.py))                                                                                                                               |
+| FE v2 + TAES + 8-Region 5-Fold       |           `1.91667` | HVAC temp-gap features + stratified climate-region CV ([`src/cv_stratified.py`](src/cv_stratified.py))                                                                                             |
+| Remove `dayofyear`                 |           `1.84887` | Dropped monotonic calendar index (`-0.05125` LB); kept `doy_cos` ([`src/fe_v3_experiment.py`](src/fe_v3_experiment.py))                                                                        |
+| Stage 1–3 Physics DAG               |           `1.68806` | Causal `DAG-A` (`s1_fan` excluded), `linear_tree` cold tail, `fan_phys` residual ([`src/dag_p2_stage2.py`](src/dag_p2_stage2.py), [`src/dag_p2_stage3_fan.py`](src/dag_p2_stage3_fan.py)) |
+| P2.5 Episode-Reset + Kalman          |           `1.61464` | 35 episode-reset features + closed-loop Kalman indoor rollout ([`src/p25_episode_trajectory.py`](src/p25_episode_trajectory.py))                                                                   |
+| P3 Symmetry + EB + Kalman v2         |           `1.59451` | 76-col `nohh` heating + `EB_K150_tau40` halving Audit B (`-42% -> -21%`) ([`src/p3_kalman_symmetry_pseudo.py`](src/p3_kalman_symmetry_pseudo.py))                                            |
+| P4 Cross-Family Ensemble             |           `1.58583` | LGBM + XGBoost + **SeqNet (1D-CNN + Bi-GRU, PyTorch)** ([`src/p4_ensemble.py`](src/p4_ensemble.py))                                                                                          |
+| Post-Processing + Kalman $\lambda$ | **`1.57172`** | Zero-thresholding + indoor $\lambda=0.15, w=1.0$ ($\lambda=0.10$ → **Private `1.59087`, Rank 5**) ([`src/kalman_lambda.py`](src/kalman_lambda.py))                                    |
 
 ## Methodology Overview
 
